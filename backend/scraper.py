@@ -97,46 +97,47 @@ def scrape_pbtech(url):
     availability = offers.get("availability") if offers else None
     stock_status = PBTECH_AVAILABILITY_TO_STOCK_STATUS.get(availability, "unknown")
 
-    regular_price = offers.get("price") if offers else None
-    price = extract_pbtech_promo_price(soup)
-    if price is None:
-        price = regular_price
+    # PB Tech shows discounts two ways:
+    # - "Special price": the JSON-LD price is the sale price, and the price
+    #   label reads "Normally $976.35".
+    # - "With promo code": the JSON-LD price is the normal price, and the
+    #   label shows the lower promo-code price.
+    listed_price = parse_price(offers.get("price") if offers else None)
+    promo_price, normal_price = extract_pbtech_label_prices(soup)
+    price = promo_price if promo_price is not None else listed_price
+    regular_price = normal_price if normal_price is not None else listed_price
 
     return {
         "name": product.get("name"),
         "store": store,
         "price": price,
-        # The JSON-LD price is PB Tech's normal price; a promo-code price
-        # (if any) is the discount.
-        "regular_price": parse_price(regular_price),
+        "regular_price": regular_price,
         "stock_status": stock_status,
         "image_url": extract_image_url(product.get("image")),
     }
 
 
-def extract_pbtech_promo_price(soup):
-    """PB Tech often masks the real selling price behind a "with promo
-    code" banner instead of showing it as the plain listed price. When
-    present, that's the price a shopper actually pays, so prefer it over
-    the JSON-LD regular price. Returns None if no promo is running (the
-    banner then just reads "PB Tech price" with no dollar amount)."""
-    label = soup.find("div", class_="item-price-label")
-    if label is None:
-        return None
-
-    ginc = label.find("div", class_="ginc")
-    if ginc is None:
-        return None
-
-    amount = ginc.find("span", class_="fw-semibold")
-    if amount is None:
-        return None
-
-    text = amount.get_text(strip=True).replace("$", "").replace(",", "")
-    try:
-        return float(text)
-    except ValueError:
-        return None
+def extract_pbtech_label_prices(soup):
+    """Read the GST-inclusive prices from PB Tech's price label (the "ginc"
+    part; "gex" is the price without GST). Returns (promo_price, normal_price),
+    either of which is None when the page doesn't show it:
+    - promo_price: the "With promo code $239.00" amount. Without a promo,
+      the banner just reads "PB Tech price" with no amount.
+    - normal_price: the "Normally $976.35" amount shown on special prices."""
+    promo_price = normal_price = None
+    for label in soup.find_all("div", class_="item-price-label"):
+        ginc = label.find("div", class_="ginc")
+        if ginc is None:
+            continue
+        if promo_price is None:
+            amount = ginc.find("span", class_="fw-semibold")
+            if amount is not None:
+                promo_price = parse_price(amount.get_text(strip=True).replace("$", "").replace(",", ""))
+        if normal_price is None:
+            rrp = ginc.find("span", class_="rrp_price")
+            if rrp is not None:
+                normal_price = parse_price(rrp.get_text(strip=True).replace("$", "").replace(",", ""))
+    return promo_price, normal_price
 
 
 # ---------- Connor ----------
