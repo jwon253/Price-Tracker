@@ -58,7 +58,19 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now price-tracker
 ```
 
-gunicorn listens on `127.0.0.1:5000`. Put a reverse proxy such as nginx or Caddy in front of it to serve the app over HTTPS.
+gunicorn listens on `127.0.0.1:5000`, so it isn't reachable from other devices on its own.
+
+**Making it public (Tailscale Funnel):**
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+sudo tailscale funnel --bg 5000
+echo "BEHIND_PROXY=true" >> backend/.env
+sudo systemctl restart price-tracker
+```
+
+`BEHIND_PROXY=true` makes the login cookie HTTPS-only and gives each visitor their own login limit. Use it with any HTTPS proxy (Cloudflare Tunnel works too), but leave it out for local testing.
 
 **Daily scrape (cron):**
 

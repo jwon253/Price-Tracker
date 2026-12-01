@@ -12,6 +12,7 @@ from flask import Flask, Response, g, jsonify, request, send_file
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_login import current_user, login_required, login_user, logout_user
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from auth import User, login_manager, verify_credentials
 from models import DB_PATH, init_db, insert_price_check, top_position, update_product_image
@@ -24,6 +25,22 @@ FRONTEND_FILE = Path(__file__).parent.parent / "prototype" / "dashboard.html"
 app = Flask(__name__)
 app.secret_key = os.environ["SECRET_KEY"]
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # caps CSV import uploads
+# Browsers won't send the login cookie on requests started by other sites.
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+# Set BEHIND_PROXY=true when the app is published through an HTTPS proxy such
+# as Tailscale Funnel or Cloudflare Tunnel. Leave it unset for local testing.
+if os.environ.get("BEHIND_PROXY", "").lower() in ("1", "true", "yes"):
+    # Every request then reaches gunicorn from the proxy on the Pi itself, so
+    # take the visitor's address from the X-Forwarded-For header the proxy
+    # adds. Otherwise the login limit below would be shared by all visitors,
+    # letting one stranger lock you out. Only the last (proxy-added) entry is
+    # trusted, so visitors can't fake an address.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
+    # The site is only reached over HTTPS, so never send the login cookie
+    # over plain HTTP.
+    app.config["SESSION_COOKIE_SECURE"] = True
+    app.config["REMEMBER_COOKIE_SECURE"] = True
 
 login_manager.init_app(app)
 
