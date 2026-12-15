@@ -156,7 +156,7 @@
 
   /* Lined up with the page content below it. */
   .navbar-inner {
-    max-width: 1280px;
+    max-width: 1600px;
     margin: 0 auto;
     padding: 10px 32px;
     display: flex;
@@ -243,7 +243,7 @@
   .logout-btn:hover { color: var(--sidebar-danger); }
 
   /* ---------- Main ---------- */
-  .main { padding: 28px 32px 48px; max-width: 1280px; margin: 0 auto; }
+  .main { padding: 28px 32px 48px; max-width: 1600px; margin: 0 auto; }
 
   /* Phones: the tabs move to their own row under the name and Log in/out. */
   @media (max-width: 640px) {
@@ -369,7 +369,8 @@
 
   .products {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    /* At most 4 columns: each column is at least 280px and at least a quarter of the row. */
+    grid-template-columns: repeat(auto-fill, minmax(max(280px, calc((100% - 42px) / 4)), 1fr));
     align-items: start;
     gap: 14px;
   }
@@ -385,17 +386,17 @@
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 12px;
-    padding: 12px;
+    padding: 10px;
     box-shadow: var(--shadow);
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
   }
 
   .thumb {
-    width: 64px;
-    height: 64px;
+    width: 56px;
+    height: 56px;
     flex: none;
     border-radius: 8px;
     background: var(--surface-2);
@@ -410,8 +411,8 @@
   .thumb img {
     display: block;
     width: 100%;
-    height: 64px;
-    max-height: 64px;
+    height: 56px;
+    max-height: 56px;
     object-fit: contain;
   }
 
@@ -528,7 +529,7 @@
 
   .delete-btn:disabled { opacity: 0.5; cursor: default; }
 
-  .card-actions { display: flex; align-items: center; gap: 4px; }
+  .card-actions { display: flex; align-items: center; gap: 2px; }
 
   .pin-btn {
     background: none;
