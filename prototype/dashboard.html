@@ -227,7 +227,7 @@
 
   .nav-item:not(.active):hover { background: var(--sidebar-hover); color: var(--sidebar-ink-strong); }
 
-  .navbar-account { margin-left: auto; }
+  .navbar-account { margin-left: auto; display: flex; align-items: center; gap: 14px; }
 
   .logout-btn {
     background: none;
@@ -242,6 +242,52 @@
 
   .logout-btn:hover { color: var(--sidebar-danger); }
 
+  /* Owner only: look at the site the way a logged-out visitor sees it. */
+  .visitor-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: none;
+    border: none;
+    border-radius: 999px;
+    color: var(--sidebar-ink);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 10px;
+  }
+
+  .visitor-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+  .visitor-btn:hover { color: var(--sidebar-ink-strong); background: var(--sidebar-hover); }
+  .visitor-btn[aria-pressed="true"] { color: var(--sidebar-ink-strong); background: var(--sidebar-active-bg); }
+
+  .visitor-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 8px 16px;
+    background: var(--warn-soft);
+    color: var(--warn);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .visitor-banner[hidden] { display: none; }
+
+  .visitor-banner button {
+    background: none;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    color: inherit;
+    font: inherit;
+    padding: 2px 10px;
+    cursor: pointer;
+  }
+
   /* ---------- Main ---------- */
   .main { padding: 28px 32px 48px; max-width: 1600px; margin: 0 auto; }
 
@@ -251,6 +297,7 @@
     .nav-links { order: 3; width: 100%; overflow-x: auto; }
     .nav-item { padding: 6px 10px; }
     .nav-item svg { display: none; }
+    .visitor-btn { padding: 4px 8px; }
     .main { padding: 20px 16px 40px; }
   }
 
@@ -676,7 +723,9 @@
   body.public #purchase-form,
   body.public .group-actions,
   body.public #new-group-btn,
-  body:not(.public) #login-btn { display: none !important; }
+  body:not(.public) #login-btn,
+  body.owner #login-btn,
+  body:not(.owner) #visitor-btn { display: none !important; }
 
   body:not(.public) .drag-list .card[data-id] { cursor: grab; }
   .drag-list .card.dragging { opacity: 0.4; cursor: grabbing; }
@@ -1143,11 +1192,21 @@
       </nav>
 
       <div class="navbar-account">
+        <button type="button" class="visitor-btn" id="visitor-btn" aria-pressed="false"
+                title="See the site the way logged-out visitors see it">
+          <svg viewBox="0 0 24 24"><path d="M2 12 C5 6.5 19 6.5 22 12 C19 17.5 5 17.5 2 12 Z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span id="visitor-btn-label">Visitor view</span>
+        </button>
         <button type="button" class="logout-btn" id="logout-btn">Log out</button>
         <button type="button" class="logout-btn" id="login-btn">Log in</button>
       </div>
     </div>
   </header>
+
+  <div class="visitor-banner" id="visitor-banner" hidden>
+    <span>Visitor view: what people see when they aren't logged in.</span>
+    <button type="button" id="visitor-exit">Back to my view</button>
+  </div>
 
   <main class="main">
     <div id="dashboard-view">
@@ -1330,6 +1389,28 @@
   const loginError = document.getElementById("login-error");
   const logoutBtn = document.getElementById("logout-btn");
   const loginBtn = document.getElementById("login-btn");
+  const visitorBtn = document.getElementById("visitor-btn");
+  const visitorBtnLabel = document.getElementById("visitor-btn-label");
+  const visitorBanner = document.getElementById("visitor-banner");
+  const visitorExit = document.getElementById("visitor-exit");
+
+  // "Visitor view": while logged in, show the site as a logged-out visitor
+  // sees it. The server does the filtering (?view=public), so hidden products
+  // and purchase details are left out exactly as they are for real visitors.
+  // Kept for this browser tab only.
+  const VISITOR_KEY = "price-tracker-visitor-view";
+  let visitorView = sessionStorage.getItem(VISITOR_KEY) === "1";
+
+  function readUrl(path) {
+    return visitorView ? `${path}${path.includes("?") ? "&" : "?"}view=public` : path;
+  }
+
+  function setVisitorView(on) {
+    visitorView = on;
+    if (on) sessionStorage.setItem(VISITOR_KEY, "1");
+    else sessionStorage.removeItem(VISITOR_KEY);
+    loadProducts();
+  }
   const loginCancel = document.getElementById("login-cancel");
 
   // Logged-out visitors get a read-only view; the server enforces this too.
@@ -1742,7 +1823,7 @@
     purchaseForm.hidden = true;
     detailProduct = null;
 
-    const res = await fetch(`/api/products/${id}/history`);
+    const res = await fetch(readUrl(`/api/products/${id}/history`));
     if (!res.ok) {
       detailName.textContent = "Product not found";
       return;
@@ -2133,11 +2214,20 @@
 
   async function loadProducts() {
     const [sessionRes, res, groupsRes] = await Promise.all([
-      fetch("/api/session"), fetch("/api/products"), fetch("/api/groups"),
+      fetch("/api/session"), fetch(readUrl("/api/products")), fetch("/api/groups"),
     ]);
     const session = sessionRes.ok ? await sessionRes.json() : { logged_in: false };
-    loggedIn = Boolean(session.logged_in);
+    const owner = Boolean(session.logged_in);
+    if (!owner && visitorView) {
+      visitorView = false;
+      sessionStorage.removeItem(VISITOR_KEY);
+    }
+    loggedIn = owner && !visitorView;
+    document.body.classList.toggle("owner", owner);
     document.body.classList.toggle("public", !loggedIn);
+    visitorBtn.setAttribute("aria-pressed", String(visitorView));
+    visitorBtnLabel.textContent = visitorView ? "Exit visitor view" : "Visitor view";
+    visitorBanner.hidden = !visitorView;
     const products = res.ok ? await res.json() : [];
     groups = groupsRes.ok ? await groupsRes.json() : [];
     allProducts = products;
@@ -2175,7 +2265,7 @@
     storeList.innerHTML = "";
     storesSub.textContent = "Loading…";
 
-    const res = await fetch("/api/stores");
+    const res = await fetch(readUrl("/api/stores"));
     if (!res.ok) {
       storesSub.textContent = "Could not load stores.";
       return;
@@ -2612,6 +2702,9 @@
     importStatus.hidden = true;
     loadProducts(); // back to the public view
   });
+
+  visitorBtn.addEventListener("click", () => setVisitorView(!visitorView));
+  visitorExit.addEventListener("click", () => setVisitorView(false));
 
   loginBtn.addEventListener("click", () => {
     loginError.textContent = "";

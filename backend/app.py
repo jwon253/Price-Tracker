@@ -92,8 +92,15 @@ def session_status():
 
 # Reading products is public; logged-out visitors don't see hidden products.
 # Everything that changes data still requires login.
+def sees_private():
+    """True when the reader may see hidden products and purchase details.
+    The owner can add ?view=public to a read request to get exactly what a
+    logged-out visitor gets (the dashboard's "Visitor view" button)."""
+    return current_user.is_authenticated and request.args.get("view") != "public"
+
+
 def visible_filter(alias="p"):
-    return "" if current_user.is_authenticated else f"WHERE {alias}.hidden = 0"
+    return "" if sees_private() else f"WHERE {alias}.hidden = 0"
 
 
 @app.route("/api/products", methods=["GET"])
@@ -602,7 +609,7 @@ def product_history(product_id):
     db = get_db()
     product = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
     # A hidden product looks the same as a missing one to logged-out visitors.
-    if product is None or (product["hidden"] and not current_user.is_authenticated):
+    if product is None or (product["hidden"] and not sees_private()):
         return jsonify({"error": "Product not found"}), 404
 
     rows = db.execute(
@@ -611,7 +618,7 @@ def product_history(product_id):
     ).fetchall()
 
     product = dict(product)
-    if not current_user.is_authenticated:
+    if not sees_private():
         # What you bought and paid stays private.
         product["purchased_at"] = product["purchase_price"] = None
 

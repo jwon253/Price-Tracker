@@ -19,7 +19,6 @@ backend/
   deploy/              systemd service and crontab examples
 prototype/
   dashboard.html       The frontend: plain HTML, CSS and JS, no build step
-scrape.py              Original PB Tech test script (superseded by backend/scraper.py)
 ```
 
 ## Setup
@@ -82,7 +81,7 @@ The job starts at 6:30am, waits a random 0–90 minutes, then scrapes. Output go
 
 ## API
 
-Reading endpoints (`/api/session`, `GET /api/products`, `GET /api/products/<id>/history`, `/api/stores`, `GET /api/groups`) are public, and logged-out visitors don't see hidden products. Everything that changes data, plus CSV export, requires you to be logged in (session cookie).
+Reading endpoints (`/api/session`, `GET /api/products`, `GET /api/products/<id>/history`, `/api/stores`, `GET /api/groups`) are public, and logged-out visitors don't see hidden products or purchase details. Add `?view=public` to any of them while logged in to get the logged-out version (the dashboard's **Visitor view** button does this). Everything that changes data, plus CSV export, requires you to be logged in (session cookie).
 
 | Method | Path | Description |
 |---|---|---|
