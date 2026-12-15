@@ -730,46 +730,47 @@
   }
 
   /* ---------- Grid view on phones ----------
-     Two columns for quick scanning. The cards stack vertically (picture,
-     name, price, stock, buttons) so two fit across a phone. Only product
-     lists (.drop-zone); the Stores page keeps one column. */
+     One column of compact horizontal cards: picture on the left, name,
+     store and price in the middle, stock, date and buttons on the right.
+     About 75px per product, so a phone screen shows plenty at once. Only
+     product lists (.drop-zone); the Stores page is unchanged. */
   @media (max-width: 560px) {
-    body:not(.list-view) .products.drop-zone { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    body:not(.list-view) .products.drop-zone { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 
-    body:not(.list-view) .drop-zone .card[data-id] {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 8px;
-      padding: 10px;
-    }
+    body:not(.list-view) .drop-zone .card[data-id] { padding: 8px 10px; gap: 10px; border-radius: 10px; }
 
     body:not(.list-view) .drop-zone .card[data-id] .thumb,
-    body:not(.list-view) .drop-zone .card[data-id] .thumb img { width: 100%; height: 64px; max-height: 64px; }
+    body:not(.list-view) .drop-zone .card[data-id] .thumb img { width: 52px; height: 52px; max-height: 52px; }
 
-    /* Most product photos are square, so in this wide box a grey background
-       shows as bars beside them. Photos sit on the card's own white instead;
-       the grey box stays only as the "no picture" placeholder. */
+    /* Photos sit on the card's white; the grey box is only the "no
+       picture" placeholder. */
     body:not(.list-view) .drop-zone .card[data-id] .thumb.has-img { background: transparent; }
 
-    body:not(.list-view) .drop-zone .card[data-id] .card-info { gap: 2px; }
-
-    /* Up to two lines of name, always taking two lines' space so cards
-       in a row line up. */
-    body:not(.list-view) .drop-zone .card[data-id] .name {
-      white-space: normal;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      min-height: 2.6em;
+    /* Name and store on their own lines, then price and its sale note
+       side by side on one line. */
+    body:not(.list-view) .drop-zone .card[data-id] .card-info {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas:
+        "name  name"
+        "store store"
+        "price note";
+      column-gap: 6px;
+      row-gap: 1px;
+      align-items: baseline;
     }
 
-    body:not(.list-view) .drop-zone .card[data-id] .price { font-size: 16px; }
+    body:not(.list-view) .drop-zone .card[data-id] .name { grid-area: name; font-size: 12.5px; }
+    body:not(.list-view) .drop-zone .card[data-id] .store-link { grid-area: store; justify-self: start; font-size: 11px; }
+    body:not(.list-view) .drop-zone .card[data-id] .price { grid-area: price; margin: 0; font-size: 15px; }
+    body:not(.list-view) .drop-zone .card[data-id] .price-note { grid-area: note; min-height: 0; font-size: 11px; }
 
-    body:not(.list-view) .drop-zone .card[data-id] .status { align-items: flex-start; gap: 4px; }
-    body:not(.list-view) .drop-zone .card[data-id] .card-actions { width: 100%; justify-content: space-between; margin-top: 2px; }
+    body:not(.list-view) .drop-zone .card[data-id] .status { gap: 3px; }
+    body:not(.list-view) .drop-zone .card[data-id] .stock-pill { font-size: 9.5px; padding: 1px 7px; }
+    body:not(.list-view) .drop-zone .card[data-id] .checked { font-size: 10.5px; }
+    body:not(.list-view) .drop-zone .card[data-id] .card-actions { gap: 1px; }
 
-    /* "Add product" becomes a short full-width row under the cards. */
-    body:not(.list-view) .drop-zone .card.add { grid-column: 1 / -1; padding: 8px 12px; }
+    body:not(.list-view) .drop-zone .card.add { padding: 8px 10px; }
     body:not(.list-view) .drop-zone .card.add .plus { width: 40px; height: 40px; }
   }
 
