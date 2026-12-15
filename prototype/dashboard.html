@@ -1069,6 +1069,9 @@
           <h1>Past Products</h1>
           <div class="sub" id="past-sub"></div>
         </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn-secondary btn-small" id="past-new-group-btn">+ New group</button>
+        </div>
       </div>
 
       <div id="past-group-sections"></div>
@@ -1271,12 +1274,13 @@
     const { sections, head, count, list, past } = view;
     sections.innerHTML = "";
 
-    // A group shows on a page when it has products there. An empty group
-    // also shows on the dashboard when logged in, so products can be moved
-    // into it. Logged-out visitors only see groups with visible products.
+    // A group shows on a page when it has products there. A group with no
+    // products at all (e.g. just created) shows on both pages when logged
+    // in, so products can be moved into it from either. Logged-out visitors
+    // only see groups with visible products.
     const shownGroups = groups.filter((g) => {
       if (products.some((p) => p.group_id === g.id)) return true;
-      return !past && loggedIn && !allProducts.some((p) => p.group_id === g.id);
+      return loggedIn && !allProducts.some((p) => p.group_id === g.id);
     });
     sections.dataset.shown = shownGroups.map((g) => g.id).join(",");
 
@@ -2018,9 +2022,11 @@
     return groupRequest("/api/groups", "POST", { name });
   }
 
-  newGroupBtn.addEventListener("click", async () => {
-    if (await promptNewGroup()) loadProducts();
-  });
+  for (const button of [newGroupBtn, document.getElementById("past-new-group-btn")]) {
+    button.addEventListener("click", async () => {
+      if (await promptNewGroup()) loadProducts();
+    });
+  }
 
   async function handleGroupAction(event) {
     const button = event.target.closest(".group-actions button");
