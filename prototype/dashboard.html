@@ -818,6 +818,54 @@
     body.list-view .drop-zone .status .checked { min-width: 0; margin-right: auto; }
   }
 
+  /* Phones: list view is a dense scanning view, one thin line per product:
+     tiny picture, name, price and a coloured stock dot. The store, date and
+     buttons are left out; tap a row to open the product, or switch to grid
+     view to edit. Prices on sale are still shown in red. */
+  @media (max-width: 560px) {
+    body.list-view .products.drop-zone { gap: 4px; }
+
+    body.list-view .drop-zone .card[data-id] { flex-wrap: nowrap; padding: 6px 10px; gap: 10px; cursor: pointer; }
+
+    body.list-view .drop-zone .card[data-id] .thumb,
+    body.list-view .drop-zone .card[data-id] .thumb img { width: 30px; height: 30px; max-height: 30px; border-radius: 5px; }
+    body.list-view .drop-zone .card[data-id] .thumb.has-img { background: transparent; }
+    body.list-view .drop-zone .card[data-id] .thumb svg { width: 14px; height: 14px; }
+
+    body.list-view .drop-zone .card[data-id] .card-info {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "name price";
+      align-items: center;
+    }
+
+    body.list-view .drop-zone .card[data-id] .name { font-size: 13px; font-weight: 500; }
+    body.list-view .drop-zone .card[data-id] .price { font-size: 14px; }
+    body.list-view .drop-zone .card[data-id] .store-link,
+    body.list-view .drop-zone .card[data-id] .price-note { display: none; }
+
+    body.list-view .drop-zone .card[data-id] .status { width: auto; gap: 0; }
+    body.list-view .drop-zone .card[data-id] .status .checked,
+    body.list-view .drop-zone .card[data-id] .status .card-actions { display: none; }
+
+    /* The stock badge shrinks to a dot; its words stay for screen readers. */
+    body.list-view .drop-zone .card[data-id] .status .stock-pill {
+      width: 9px;
+      height: 9px;
+      min-width: 0;
+      padding: 0;
+      border-radius: 50%;
+      font-size: 0;
+      color: transparent;
+    }
+    body.list-view .drop-zone .card[data-id] .status .stock-pill.in { background: var(--good); }
+    body.list-view .drop-zone .card[data-id] .status .stock-pill.low { background: var(--warn); }
+    body.list-view .drop-zone .card[data-id] .status .stock-pill.out { background: var(--danger); }
+    body.list-view .drop-zone .card[data-id] .status .stock-pill.unknown { background: var(--ink-faint); }
+
+    body.list-view .drop-zone .card.add { padding: 6px 10px; }
+    body.list-view .drop-zone .card.add .plus { width: 30px; height: 30px; }
+  }
+
   /* ---------- Product detail ---------- */
   #detail-back {
     margin-bottom: 18px;
@@ -1536,7 +1584,7 @@
           <span class="price-note"></span>
         </div>
         <div class="status">
-          <span class="stock-pill ${stock.cls}">${stock.text}</span>
+          <span class="stock-pill ${stock.cls}" title="${stock.text}">${stock.text}</span>
           <span class="checked"></span>
           <div class="card-actions">
             <button type="button" class="hide-btn${hidden ? " active" : ""}" data-id="${product.id}" data-hidden="${hidden ? 1 : 0}"
@@ -2082,6 +2130,8 @@
     location.hash = detailFromPast ? "#/past" : "";
   });
 
+  const PHONE_QUERY = window.matchMedia("(max-width: 560px)");
+
   async function handleCardClick(event) {
     const nameBtn = event.target.closest(".name");
     if (nameBtn) {
@@ -2156,7 +2206,15 @@
     }
 
     const btn = event.target.closest(".delete-btn");
-    if (!btn) return;
+    if (!btn) {
+      // Dense phone list rows have no visible buttons, so a tap anywhere on
+      // a row opens that product.
+      const row = event.target.closest(".card[data-id]");
+      if (row && !event.target.closest("a") && document.body.classList.contains("list-view") && PHONE_QUERY.matches) {
+        location.hash = `#/product/${row.dataset.id}`;
+      }
+      return;
+    }
 
     const id = btn.dataset.id;
     if (!confirm("Remove this product from tracking?")) return;
