@@ -1,3 +1,8 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<!-- Lay the page out at the phone's own width instead of a zoomed-out
+     desktop width, so the phone layouts below take effect. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Price Tracker</title>
 <style>
   :root {
@@ -1648,6 +1653,22 @@
     drawPriceChart(chartContainer, detailHistory, info);
   }
 
+  // Redraw just the chart when the window or phone is rotated. Only a width
+  // change counts: a phone keyboard opening changes only the height, and the
+  // purchase form being typed in must stay open.
+  let chartResizeTimer = null;
+  let chartDrawnWidth = window.innerWidth;
+  window.addEventListener("resize", () => {
+    clearTimeout(chartResizeTimer);
+    chartResizeTimer = setTimeout(() => {
+      if (window.innerWidth === chartDrawnWidth) return;
+      chartDrawnWidth = window.innerWidth;
+      if (detailProduct && !productDetailView.hidden) {
+        drawPriceChart(chartContainer, detailHistory, purchaseInfo(detailProduct, detailHistory));
+      }
+    }, 150);
+  });
+
   purchaseEdit.addEventListener("click", () => {
     if (!detailProduct) return;
     const today = localDateKey(new Date());
@@ -1730,8 +1751,10 @@
     const purchaseTime = purchase ? purchase.time.getTime() : null;
     const purchasePrice = purchase && purchase.price != null ? purchase.price : null;
 
-    const width = 720;
-    const height = 280;
+    // Draw at the width the chart actually has, so its text stays readable
+    // on a phone instead of being shrunk along with a 720px drawing.
+    const width = Math.max(300, Math.round(container.clientWidth) || 720);
+    const height = width < 500 ? 220 : 280;
     const margin = { top: purchase ? 28 : 16, right: 16, bottom: 30, left: 60 };
     const innerW = width - margin.left - margin.right;
     const innerH = height - margin.top - margin.bottom;
