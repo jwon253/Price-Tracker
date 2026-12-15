@@ -12,6 +12,14 @@ CREATE TABLE IF NOT EXISTS products (
     added_at TEXT NOT NULL
 );
 
+-- Named groups shown as sections on the dashboard. ("groups" itself is an
+-- SQL keyword, hence the longer name.)
+CREATE TABLE IF NOT EXISTS product_groups (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS price_history (
     id INTEGER PRIMARY KEY,
     product_id INTEGER NOT NULL REFERENCES products(id),
@@ -37,6 +45,9 @@ def init_db():
         # Past products (e.g. already bought) are kept off the dashboard and
         # only re-checked weekly by daily_scrape.py.
         conn.execute("ALTER TABLE products ADD COLUMN past INTEGER NOT NULL DEFAULT 0")
+    if "group_id" not in columns:
+        # NULL means the product isn't in a group ("Other products").
+        conn.execute("ALTER TABLE products ADD COLUMN group_id INTEGER REFERENCES product_groups(id)")
     if "purchased_at" not in columns:
         # When you bought it (YYYY-MM-DD) and, optionally, what you paid.
         # Without a price, the scraped price from that day is used instead.

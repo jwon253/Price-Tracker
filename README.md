@@ -82,7 +82,7 @@ The job starts at 6:30am, waits a random 0–90 minutes, then scrapes. Output go
 
 ## API
 
-Reading endpoints (`/api/session`, `GET /api/products`, `GET /api/products/<id>/history`, `/api/stores`) are public, and logged-out visitors don't see hidden products. Everything that changes data, plus CSV export, requires you to be logged in (session cookie).
+Reading endpoints (`/api/session`, `GET /api/products`, `GET /api/products/<id>/history`, `/api/stores`, `GET /api/groups`) are public, and logged-out visitors don't see hidden products. Everything that changes data, plus CSV export, requires you to be logged in (session cookie).
 
 | Method | Path | Description |
 |---|---|---|
@@ -98,6 +98,12 @@ Reading endpoints (`/api/session`, `GET /api/products`, `GET /api/products/<id>/
 | `POST` | `/api/products/<id>/hidden` | `{"hidden": true}` or `false`: hide a product from logged-out visitors |
 | `POST` | `/api/products/<id>/past` | `{"past": true}` or `false`: move a product to or from Past Products, which are checked weekly instead of daily |
 | `PUT` | `/api/products/<id>/purchase` | `{"date": "2026-03-14", "price": 199.0}`: mark when you bought it (price optional, `{"date": null}` clears it). Shown as a line on the price chart |
+| `PUT` | `/api/products/<id>/group` | `{"group_id": 2}` or `null`: put a product in a group, or take it out |
+| `GET` | `/api/groups` | Product groups in dashboard order |
+| `POST` | `/api/groups` | `{"name"}`: create a group |
+| `PATCH` | `/api/groups/<id>` | `{"name"}`: rename a group |
+| `DELETE` | `/api/groups/<id>` | Delete a group (its products are kept, just ungrouped) |
+| `PUT` | `/api/groups/order` | `{"ids": [2, 1]}`: save the group order |
 | `POST` | `/api/products/<id>/pin` | `{"pinned": true}` or `false`: pinned products are listed first |
 | `DELETE` | `/api/products/<id>` | Stop tracking a product and delete its history |
 | `GET` | `/api/products/<id>/history` | The product plus every recorded price check |

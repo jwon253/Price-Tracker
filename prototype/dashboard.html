@@ -505,7 +505,7 @@
 
   .card.pinned { border-color: var(--accent); }
 
-  .hide-btn, .move-btn {
+  .hide-btn, .move-btn, .group-btn {
     background: none;
     border: none;
     color: var(--ink-faint);
@@ -517,9 +517,91 @@
     justify-content: center;
   }
 
-  .hide-btn svg, .move-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.6; }
-  .hide-btn:hover, .hide-btn.active, .move-btn:hover { color: var(--accent); }
+  .hide-btn svg, .move-btn svg, .group-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+  .hide-btn:hover, .hide-btn.active, .move-btn:hover, .group-btn:hover { color: var(--accent); }
   .hide-btn:disabled, .move-btn:disabled { opacity: 0.5; cursor: default; }
+
+  /* ---------- Groups ---------- */
+  .section-head-actions { display: flex; align-items: center; gap: 12px; }
+
+  .group { margin-bottom: 26px; }
+
+  .group-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+  }
+
+  .group-head h3 { margin: 0; font-size: 13.5px; font-weight: 700; }
+  .group-head .count { color: var(--ink-faint); font-size: 12px; }
+
+  .group-actions { display: flex; gap: 2px; margin-left: auto; }
+
+  .group-actions button {
+    background: none;
+    border: none;
+    color: var(--ink-faint);
+    cursor: pointer;
+    padding: 3px;
+    display: flex;
+  }
+
+  .group-actions svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+  .group-actions button:hover { color: var(--accent); }
+  .group-actions button.danger:hover { color: var(--danger); }
+  .group-actions button:disabled { opacity: 0.35; cursor: default; color: var(--ink-faint); }
+
+  .group-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    border: 1px dashed var(--line);
+    border-radius: 12px;
+    padding: 18px;
+    text-align: center;
+    color: var(--ink-faint);
+    font-size: 12.5px;
+  }
+
+  .group-menu {
+    position: fixed;
+    z-index: 50;
+    min-width: 190px;
+    max-height: 320px;
+    overflow: auto;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 4px;
+  }
+
+  .group-menu .menu-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    padding: 6px 10px 4px;
+  }
+
+  .group-menu button {
+    display: block;
+    width: 100%;
+    background: none;
+    border: none;
+    border-radius: 7px;
+    padding: 7px 10px;
+    text-align: left;
+    font: inherit;
+    font-size: 13px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .group-menu button:hover { background: var(--accent-soft); }
+  .group-menu button.current { font-weight: 700; color: var(--accent); }
+  .group-menu hr { border: none; border-top: 1px solid var(--line); margin: 4px 0; }
 
   .card.is-hidden { border-style: dashed; }
   .card.is-hidden .thumb, .card.is-hidden .card-info { opacity: 0.55; }
@@ -532,10 +614,12 @@
   body.public #logout-btn,
   body.public #purchase-edit,
   body.public #purchase-form,
+  body.public .group-actions,
+  body.public #new-group-btn,
   body:not(.public) #login-btn { display: none !important; }
 
-  body:not(.public) #product-list .card { cursor: grab; }
-  #product-list .card.dragging { opacity: 0.4; cursor: grabbing; }
+  body:not(.public) .drag-list .card[data-id] { cursor: grab; }
+  .drag-list .card.dragging { opacity: 0.4; cursor: grabbing; }
 
   .card.add {
     border-style: dashed;
@@ -847,13 +931,13 @@
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
       Dashboard
     </a>
-    <a class="nav-item" href="#/stores" data-view="stores">
-      <svg viewBox="0 0 24 24"><path d="M3 9 L4 4 L20 4 L21 9"/><path d="M4 9 L20 9 L20 20 L4 20 Z"/><path d="M9 20 L9 14 L15 14 L15 20"/></svg>
-      Stores
-    </a>
     <a class="nav-item" href="#/past" data-view="past">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7 L12 12 L16 14.5"/></svg>
       Past Products
+    </a>
+    <a class="nav-item" href="#/stores" data-view="stores">
+      <svg viewBox="0 0 24 24"><path d="M3 9 L4 4 L20 4 L21 9"/><path d="M4 9 L20 9 L20 20 L4 20 Z"/><path d="M9 20 L9 14 L15 14 L15 20"/></svg>
+      Stores
     </a>
 
     <div class="sidebar-footer">
@@ -885,11 +969,21 @@
       <section>
         <div class="section-head">
           <h2>Tracked products</h2>
-          <span class="count" id="product-count"></span>
+          <div class="section-head-actions">
+            <span class="count" id="product-count"></span>
+            <button type="button" class="btn-secondary btn-small" id="new-group-btn">+ New group</button>
+          </div>
         </div>
 
-        <div class="products">
-          <div id="product-list" style="display:contents"></div>
+        <div id="group-sections"></div>
+
+        <div class="group-head" id="ungrouped-head" hidden>
+          <h3>Other products</h3>
+          <span class="count" id="ungrouped-count"></span>
+        </div>
+
+        <div class="products drop-zone">
+          <div id="product-list" class="drag-list" data-group="" style="display:contents"></div>
 
           <article class="card add" id="add-card">
             <button type="button" class="add-trigger" id="add-toggle">
@@ -982,6 +1076,8 @@
   </main>
 </div>
 
+<div class="group-menu" id="group-menu" role="menu" hidden></div>
+
 <script>
   const loginView = document.getElementById("login-view");
   const appView = document.getElementById("app-view");
@@ -1028,6 +1124,13 @@
   const storesSub = document.getElementById("stores-sub");
   const storeList = document.getElementById("store-list");
   const navItems = document.querySelectorAll(".nav-item");
+
+  const groupSections = document.getElementById("group-sections");
+  const ungroupedHead = document.getElementById("ungrouped-head");
+  const ungroupedCount = document.getElementById("ungrouped-count");
+  const newGroupBtn = document.getElementById("new-group-btn");
+  const groupMenu = document.getElementById("group-menu");
+  let groups = [];
 
   const pastView = document.getElementById("past-view");
   const pastSub = document.getElementById("past-sub");
@@ -1142,10 +1245,53 @@
     productCount.textContent = `${products.length} item${products.length === 1 ? "" : "s"}`;
     topbarSub.textContent = `${today} · ${products.length} product${products.length === 1 ? "" : "s"} tracked across ${storeCount} store${storeCount === 1 ? "" : "s"}`;
 
-    renderCards(productList, products, false, loggedIn
-      ? "No products tracked yet — add one to get started."
-      : "No products to show yet.");
+    // Each group is its own section. Logged-out visitors don't see groups
+    // with nothing visible in them.
+    groupSections.innerHTML = "";
+    const shownGroups = groups.filter((g) => loggedIn || products.some((p) => p.group_id === g.id));
+    shownGroups.forEach((group, index) => {
+      const members = products.filter((p) => p.group_id === group.id);
+      const section = document.createElement("div");
+      section.className = "group";
+      section.dataset.groupId = group.id;
+      section.innerHTML = `
+        <div class="group-head">
+          <h3></h3>
+          <span class="count"></span>
+          <div class="group-actions">
+            <button type="button" data-action="rename" title="Rename group">${PENCIL_ICON}</button>
+            <button type="button" data-action="up" title="Move group up"${index === 0 ? " disabled" : ""}>${UP_ICON}</button>
+            <button type="button" data-action="down" title="Move group down"${index === shownGroups.length - 1 ? " disabled" : ""}>${DOWN_ICON}</button>
+            <button type="button" class="danger" data-action="delete" title="Delete group">${TRASH_ICON}</button>
+          </div>
+        </div>
+        <div class="products drop-zone drag-list"></div>
+      `;
+      section.querySelector("h3").textContent = group.name;
+      section.querySelector(".count").textContent = members.length;
+      const list = section.querySelector(".drag-list");
+      list.dataset.group = group.id;
+      renderCards(list, members, false, "Empty group — drag products here, or use the folder button on a product.", "group-empty");
+      groupSections.appendChild(section);
+    });
+
+    const groupIds = new Set(groups.map((g) => g.id));
+    const ungrouped = products.filter((p) => !groupIds.has(p.group_id));
+    ungroupedHead.hidden = shownGroups.length === 0;
+    ungroupedCount.textContent = ungrouped.length;
+
+    let emptyText = "";
+    if (products.length === 0) {
+      emptyText = loggedIn ? "No products tracked yet — add one to get started." : "No products to show yet.";
+    }
+    renderCards(productList, ungrouped, false, emptyText);
   }
+
+  const FOLDER_ICON = `<svg viewBox="0 0 24 24"><path d="M3 6 L3 19 L21 19 L21 8 L11 8 L9 5 L3 5 Z"/></svg>`;
+  const PENCIL_ICON = `<svg viewBox="0 0 24 24"><path d="M4 20 L8 19 L19 8 L16 5 L5 16 Z"/><path d="M14 7 L17 10"/></svg>`;
+  const UP_ICON = `<svg viewBox="0 0 24 24"><path d="M6 14 L12 8 L18 14"/></svg>`;
+  const DOWN_ICON = `<svg viewBox="0 0 24 24"><path d="M6 10 L12 16 L18 10"/></svg>`;
+  const TRASH_ICON = `<svg viewBox="0 0 24 24"><path d="M4 7 L20 7"/><path d="M9 7 L9 4 L15 4 L15 7"/><path d="M6 7 L7 20 L17 20 L18 7"/></svg>`;
 
   function renderPastProducts(products) {
     pastSub.textContent = `${products.length} product${products.length === 1 ? "" : "s"} · prices checked weekly`;
@@ -1158,14 +1304,16 @@
   const MOVE_BACK_ICON = `<svg viewBox="0 0 24 24"><path d="M12 19 L12 5"/><path d="M6 11 L12 5 L18 11"/></svg>`;
 
   // Past products use the same cards, but can't be pinned or dragged.
-  function renderCards(list, products, past, emptyText) {
+  function renderCards(list, products, past, emptyText, emptyClass = "empty") {
     list.innerHTML = "";
 
     if (products.length === 0) {
-      const empty = document.createElement("p");
-      empty.className = "empty";
-      empty.textContent = emptyText;
-      list.appendChild(empty);
+      if (emptyText) {
+        const empty = document.createElement("p");
+        empty.className = emptyClass;
+        empty.textContent = emptyText;
+        list.appendChild(empty);
+      }
       return;
     }
 
@@ -1178,7 +1326,7 @@
       card.draggable = loggedIn && !past;
       card.dataset.id = product.id;
       card.dataset.pinned = pinned ? "1" : "0";
-      if (card.draggable) card.title = "Drag to reorder";
+      if (card.draggable) card.title = "Drag to reorder, or into another group";
       card.innerHTML = `
         <div class="thumb">${THUMB_PLACEHOLDER}</div>
         <div class="card-info">
@@ -1195,6 +1343,8 @@
                     title="${hidden ? "Hidden from logged-out visitors — click to show" : "Hide from logged-out visitors"}" aria-pressed="${hidden}">
               <svg viewBox="0 0 24 24"><path d="M2 12 C5 6.5 19 6.5 22 12 C19 17.5 5 17.5 2 12 Z"/><circle cx="12" cy="12" r="3"/>${hidden ? '<line x1="4" y1="4" x2="20" y2="20"/>' : ""}</svg>
             </button>
+            ${past ? "" : `<button type="button" class="group-btn" data-id="${product.id}" data-group="${product.group_id ?? ""}"
+                    title="Move to a group" aria-haspopup="menu">${FOLDER_ICON}</button>`}
             <button type="button" class="move-btn" data-id="${product.id}" data-past="${past ? 1 : 0}"
                     title="${past ? "Move back to the dashboard (checked daily)" : "Move to Past products (checked weekly)"}">
               ${past ? MOVE_BACK_ICON : MOVE_TO_PAST_ICON}
@@ -1624,11 +1774,15 @@
   }
 
   async function loadProducts() {
-    const [sessionRes, res] = await Promise.all([fetch("/api/session"), fetch("/api/products")]);
+    const [sessionRes, res, groupsRes] = await Promise.all([
+      fetch("/api/session"), fetch("/api/products"), fetch("/api/groups"),
+    ]);
     const session = sessionRes.ok ? await sessionRes.json() : { logged_in: false };
     loggedIn = Boolean(session.logged_in);
     document.body.classList.toggle("public", !loggedIn);
     const products = res.ok ? await res.json() : [];
+    groups = groupsRes.ok ? await groupsRes.json() : [];
+    closeGroupMenu();
     showApp();
     route(products);
   }
@@ -1732,6 +1886,12 @@
       return;
     }
 
+    const groupBtn = event.target.closest(".group-btn");
+    if (groupBtn) {
+      openGroupMenu(groupBtn);
+      return;
+    }
+
     const moveBtn = event.target.closest(".move-btn");
     if (moveBtn) {
       moveBtn.disabled = true;
@@ -1794,64 +1954,236 @@
   productList.addEventListener("click", handleCardClick);
   pastList.addEventListener("click", handleCardClick);
 
-  // ---------- Drag to reorder ----------
-  // Cards can only move within their own group (pinned or unpinned), since
-  // pinned products always stay at the top.
-  let draggedCard = null;
-  let orderBeforeDrag = "";
-
-  function cardOrder() {
-    return Array.from(productList.querySelectorAll(".card[data-id]"), (card) => Number(card.dataset.id));
+  // ---------- Groups ----------
+  // Sends a change and returns the reply, or null after telling you what failed.
+  async function groupRequest(url, method, body) {
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || "Something went wrong. Please try again.");
+        return null;
+      }
+      return data;
+    } catch {
+      alert("Could not reach the server. Check your connection and try again.");
+      return null;
+    }
   }
 
-  productList.addEventListener("dragstart", (event) => {
-    const card = event.target.closest(".card[data-id]");
+  async function promptNewGroup() {
+    const name = prompt("Name for the new group:");
+    if (name == null || !name.trim()) return null;
+    return groupRequest("/api/groups", "POST", { name });
+  }
+
+  newGroupBtn.addEventListener("click", async () => {
+    if (await promptNewGroup()) loadProducts();
+  });
+
+  groupSections.addEventListener("click", handleCardClick);
+  groupSections.addEventListener("click", async (event) => {
+    const button = event.target.closest(".group-actions button");
+    if (!button) return;
+    const id = Number(button.closest(".group").dataset.groupId);
+    const group = groups.find((g) => g.id === id);
+    if (!group) return;
+
+    const action = button.dataset.action;
+    let done = null;
+    if (action === "rename") {
+      const name = prompt("Rename group:", group.name);
+      if (name == null || !name.trim() || name.trim() === group.name) return;
+      done = await groupRequest(`/api/groups/${id}`, "PATCH", { name });
+    } else if (action === "delete") {
+      if (!confirm(`Delete the group "${group.name}"? Its products are kept and move to Other products.`)) return;
+      done = await groupRequest(`/api/groups/${id}`, "DELETE");
+    } else {
+      const ids = groups.map((g) => g.id);
+      const i = ids.indexOf(id);
+      const j = action === "up" ? i - 1 : i + 1;
+      if (j < 0 || j >= ids.length) return;
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      done = await groupRequest("/api/groups/order", "PUT", { ids });
+    }
+    if (done) loadProducts();
+  });
+
+  // The folder button on a card opens this menu of groups.
+  let menuButton = null;
+
+  function closeGroupMenu() {
+    groupMenu.hidden = true;
+    menuButton = null;
+  }
+
+  function addMenuItem(text, attrs) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.setAttribute("role", "menuitem");
+    item.textContent = text;
+    Object.assign(item.dataset, attrs.data || {});
+    if (attrs.current) item.classList.add("current");
+    groupMenu.appendChild(item);
+  }
+
+  function openGroupMenu(button) {
+    if (menuButton === button) {
+      closeGroupMenu();
+      return;
+    }
+    const current = button.dataset.group ? Number(button.dataset.group) : null;
+    groupMenu.innerHTML = '<div class="menu-title">Move to group</div>';
+    for (const group of groups) {
+      addMenuItem(group.name, { data: { group: group.id }, current: group.id === current });
+    }
+    addMenuItem("No group", { data: { group: "" }, current: current === null });
+    groupMenu.appendChild(document.createElement("hr"));
+    addMenuItem("+ New group…", { data: { action: "new" } });
+
+    // Show it under the button, kept inside the window.
+    groupMenu.hidden = false;
+    menuButton = button;
+    const rect = button.getBoundingClientRect();
+    const width = groupMenu.offsetWidth;
+    const height = groupMenu.offsetHeight;
+    const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
+    let top = rect.bottom + 4;
+    if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 4);
+    groupMenu.style.left = `${left}px`;
+    groupMenu.style.top = `${top}px`;
+  }
+
+  groupMenu.addEventListener("click", async (event) => {
+    const item = event.target.closest("button");
+    if (!item || !menuButton) return;
+    const productId = menuButton.dataset.id;
+    closeGroupMenu();
+
+    let groupId;
+    if (item.dataset.action === "new") {
+      const created = await promptNewGroup();
+      if (!created) return;
+      groupId = created.id;
+    } else {
+      groupId = item.dataset.group === "" ? null : Number(item.dataset.group);
+    }
+    await groupRequest(`/api/products/${productId}/group`, "PUT", { group_id: groupId });
+    loadProducts();
+  });
+
+  document.addEventListener("click", (event) => {
+    if (groupMenu.hidden || groupMenu.contains(event.target) || event.target.closest(".group-btn")) return;
+    closeGroupMenu();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeGroupMenu();
+  });
+  window.addEventListener("resize", closeGroupMenu);
+  document.addEventListener("scroll", closeGroupMenu, true);
+
+  // ---------- Drag to reorder ----------
+  // Within a list, pinned and unpinned cards stay apart, since pinned
+  // products always come first. A card can also be dragged into another
+  // group (or "Other products"), which moves it there.
+  let draggedCard = null;
+  let dragSourceList = null;
+  let orderBeforeDrag = "";
+
+  function cardOrder(list) {
+    return Array.from(list.querySelectorAll(":scope > .card[data-id]"), (card) => Number(card.dataset.id));
+  }
+
+  function listGroupId(list) {
+    return list.dataset.group ? Number(list.dataset.group) : null;
+  }
+
+  dashboardView.addEventListener("dragstart", (event) => {
+    const card = event.target.closest(".drag-list > .card[data-id]");
     if (!card || !loggedIn) return;
+    closeGroupMenu();
     draggedCard = card;
-    orderBeforeDrag = cardOrder().join(",");
+    dragSourceList = card.parentElement;
+    orderBeforeDrag = cardOrder(dragSourceList).join(",");
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", card.dataset.id);
     // Defer so the drag image is captured before the card fades.
     requestAnimationFrame(() => card.classList.add("dragging"));
   });
 
-  productList.addEventListener("dragover", (event) => {
+  dashboardView.addEventListener("dragover", (event) => {
     if (!draggedCard) return;
-    const target = event.target.closest(".card[data-id]");
-    if (!target || target.dataset.pinned !== draggedCard.dataset.pinned) return;
 
+    const target = event.target.closest(".drag-list > .card[data-id]");
+    if (target) {
+      const list = target.parentElement;
+      if (list === dragSourceList && target.dataset.pinned !== draggedCard.dataset.pinned) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      if (target === draggedCard) return;
+
+      // In a multi-column grid, the left/right half decides; in one column, top/bottom.
+      const grid = getComputedStyle(list).display === "contents" ? list.parentElement : list;
+      const rect = target.getBoundingClientRect();
+      const columns = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+      const after = columns > 1
+        ? event.clientX > rect.left + rect.width / 2
+        : event.clientY > rect.top + rect.height / 2;
+      list.insertBefore(draggedCard, after ? target.nextSibling : target);
+      return;
+    }
+
+    // Over a group's empty space (or its "empty group" note): add the card
+    // at the end of that group.
+    const zone = event.target.closest(".drop-zone");
+    if (!zone) return;
+    const list = zone.matches(".drag-list") ? zone : zone.querySelector(".drag-list");
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
-    if (target === draggedCard) return;
-
-    // In a multi-column grid, the left/right half decides; in one column, top/bottom.
-    const rect = target.getBoundingClientRect();
-    const columns = getComputedStyle(productList.parentElement).gridTemplateColumns.split(" ").length;
-    const after = columns > 1
-      ? event.clientX > rect.left + rect.width / 2
-      : event.clientY > rect.top + rect.height / 2;
-    productList.insertBefore(draggedCard, after ? target.nextSibling : target);
+    if (draggedCard.parentElement !== list) {
+      list.querySelector(":scope > .group-empty")?.remove();
+      list.appendChild(draggedCard);
+    }
   });
 
-  productList.addEventListener("drop", (event) => {
+  dashboardView.addEventListener("drop", (event) => {
     if (draggedCard) event.preventDefault();
   });
 
-  productList.addEventListener("dragend", async () => {
+  dashboardView.addEventListener("dragend", async () => {
     if (!draggedCard) return;
-    draggedCard.classList.remove("dragging");
+    const card = draggedCard;
     draggedCard = null;
+    card.classList.remove("dragging");
 
-    const ids = cardOrder();
-    if (ids.join(",") === orderBeforeDrag) return;
+    const list = card.parentElement;
+    const changedGroup = list !== dragSourceList;
+    const ids = cardOrder(list);
+    if (!changedGroup && ids.join(",") === orderBeforeDrag) return;
 
     try {
+      if (changedGroup) {
+        const res = await fetch(`/api/products/${card.dataset.id}/group`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ group_id: listGroupId(list) }),
+        });
+        if (!res.ok) {
+          loadProducts();
+          return;
+        }
+      }
       const res = await fetch("/api/products/order", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids }),
       });
-      if (!res.ok) loadProducts(); // put the saved order back
+      // After a move between groups, redraw so counts and pinned order update.
+      if (!res.ok || changedGroup) loadProducts();
     } catch {
       loadProducts();
     }

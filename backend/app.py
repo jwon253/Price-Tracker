@@ -100,7 +100,7 @@ def visible_filter(alias="p"):
 def list_products():
     db = get_db()
     rows = db.execute(f"""
-        SELECT p.id, p.name, p.url, p.store, p.image_url, p.pinned, p.hidden, p.past,
+        SELECT p.id, p.name, p.url, p.store, p.image_url, p.pinned, p.hidden, p.past, p.group_id,
                ph.price, ph.regular_price, ph.stock_status, ph.checked_at
         FROM products p
         LEFT JOIN price_history ph ON ph.id = (
@@ -120,17 +120,126 @@ def list_products():
 def reorder_products():
     data = request.get_json(silent=True) or {}
     ids = data.get("ids")
-    if (
-        not isinstance(ids, list)
-        or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)
-        or len(set(ids)) != len(ids)
-    ):
+    if not valid_id_list(ids):
         return jsonify({"error": "ids must be a list of unique product ids"}), 400
 
     db = get_db()
     db.executemany("UPDATE products SET position = ? WHERE id = ?", list(enumerate(ids)))
     db.commit()
     return jsonify({"ok": True})
+
+
+GROUP_NAME_MAX_LENGTH = 60
+
+
+def valid_id_list(ids):
+    return (
+        isinstance(ids, list)
+        and all(isinstance(i, int) and not isinstance(i, bool) for i in ids)
+        and len(set(ids)) == len(ids)
+    )
+
+
+def clean_group_name(data):
+    """Returns (name, error)."""
+    name = data.get("name")
+    if not isinstance(name, str) or not name.strip():
+        return None, "name is required"
+    name = " ".join(name.split())
+    if len(name) > GROUP_NAME_MAX_LENGTH:
+        return None, f"name must be at most {GROUP_NAME_MAX_LENGTH} characters"
+    return name, None
+
+
+@app.route("/api/groups", methods=["GET"])
+def list_groups():
+    db = get_db()
+    rows = db.execute("SELECT id, name, position FROM product_groups ORDER BY position, id").fetchall()
+    return jsonify([dict(row) for row in rows])
+
+
+@app.route("/api/groups", methods=["POST"])
+@login_required
+def create_group():
+    name, error = clean_group_name(request.get_json(silent=True) or {})
+    if error:
+        return jsonify({"error": error}), 400
+
+    db = get_db()
+    # New groups go last, just above "Other products".
+    position = db.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM product_groups").fetchone()[0]
+    cursor = db.execute("INSERT INTO product_groups (name, position) VALUES (?, ?)", (name, position))
+    db.commit()
+    return jsonify({"id": cursor.lastrowid, "name": name, "position": position}), 201
+
+
+@app.route("/api/groups/order", methods=["PUT"])
+@login_required
+def reorder_groups():
+    ids = (request.get_json(silent=True) or {}).get("ids")
+    if not valid_id_list(ids):
+        return jsonify({"error": "ids must be a list of unique group ids"}), 400
+
+    db = get_db()
+    db.executemany("UPDATE product_groups SET position = ? WHERE id = ?", list(enumerate(ids)))
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/groups/<int:group_id>", methods=["PATCH"])
+@login_required
+def rename_group(group_id):
+    name, error = clean_group_name(request.get_json(silent=True) or {})
+    if error:
+        return jsonify({"error": error}), 400
+
+    db = get_db()
+    cursor = db.execute("UPDATE product_groups SET name = ? WHERE id = ?", (name, group_id))
+    if cursor.rowcount == 0:
+        return jsonify({"error": "Group not found"}), 404
+    db.commit()
+    return jsonify({"id": group_id, "name": name})
+
+
+@app.route("/api/groups/<int:group_id>", methods=["DELETE"])
+@login_required
+def delete_group(group_id):
+    db = get_db()
+    if db.execute("SELECT id FROM product_groups WHERE id = ?", (group_id,)).fetchone() is None:
+        return jsonify({"error": "Group not found"}), 404
+
+    # The products themselves are kept; they just leave the group.
+    db.execute("UPDATE products SET group_id = NULL WHERE group_id = ?", (group_id,))
+    db.execute("DELETE FROM product_groups WHERE id = ?", (group_id,))
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/products/<int:product_id>/group", methods=["PUT"])
+@login_required
+def set_product_group(product_id):
+    data = request.get_json(silent=True) or {}
+    if "group_id" not in data:
+        return jsonify({"error": "group_id is required (null for no group)"}), 400
+    group_id = data["group_id"]
+    if group_id is not None and (not isinstance(group_id, int) or isinstance(group_id, bool)):
+        return jsonify({"error": "group_id must be a group id or null"}), 400
+
+    db = get_db()
+    if group_id is not None and db.execute(
+        "SELECT id FROM product_groups WHERE id = ?", (group_id,)
+    ).fetchone() is None:
+        return jsonify({"error": "Group not found"}), 404
+
+    # The product goes first in its new group.
+    cursor = db.execute(
+        "UPDATE products SET group_id = ?, position = ? WHERE id = ?",
+        (group_id, top_position(db), product_id),
+    )
+    if cursor.rowcount == 0:
+        return jsonify({"error": "Product not found"}), 404
+    db.commit()
+    return jsonify({"id": product_id, "group_id": group_id})
 
 
 @app.route("/api/products/<int:product_id>/pin", methods=["POST"])
