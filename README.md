@@ -27,6 +27,8 @@ backend/
   daily_scrape.py      Re-scrapes every tracked product (run by cron)
   generate_password.py Creates the password hash for .env
   deploy/              systemd service and crontab examples
+docs/
+  API.md               API reference
 prototype/
   dashboard.html       The frontend: plain HTML, CSS and JS, no build step
 ```
@@ -91,33 +93,9 @@ The job starts at 6:30am, waits a random 0–90 minutes, then scrapes. Output go
 
 ## API
 
-Reading endpoints (`/api/session`, `GET /api/products`, `GET /api/products/<id>/history`, `/api/stores`, `GET /api/groups`) are public, and logged-out visitors don't see hidden products or purchase details. Add `?view=public` to any of them while logged in to get the logged-out version (the dashboard's **Visitor view** button does this). Everything that changes data, plus CSV export, requires you to be logged in (session cookie).
+The dashboard talks to a small JSON API. Reading endpoints are public, but logged-out visitors don't see hidden products or purchase details. Everything that changes data, plus CSV export, requires login.
 
-| Method | Path | Description |
-|---|---|---|
-| `POST` | `/api/login` | `{"username", "password"}`, limited to 5 per minute |
-| `POST` | `/api/logout` | End the session |
-| `GET` | `/api/stores` | Supported stores with the number of products tracked from each |
-| `GET` | `/api/export.csv` | Download every recorded price check as a CSV file |
-| `POST` | `/api/import` | Upload an exported CSV (`file` field). Products are matched by URL, rows already present are skipped, and nothing is imported if any row is invalid |
-| `GET` | `/api/products` | All products with their latest price and stock status |
-| `POST` | `/api/products` | `{"url"}`: scrape and start tracking a product |
-| `PUT` | `/api/products/order` | `{"ids": [3, 1, 2]}`: save the dashboard order (pinned products still come first) |
-| `GET` | `/api/session` | `{"logged_in": true/false}` |
-| `POST` | `/api/products/<id>/hidden` | `{"hidden": true}` or `false`: hide a product from logged-out visitors |
-| `POST` | `/api/products/<id>/past` | `{"past": true}` or `false`: move a product to or from Past Products, which are checked weekly instead of daily |
-| `PUT` | `/api/products/<id>/purchase` | `{"date": "2026-03-14", "price": 199.0}`: mark when you bought it (price optional, `{"date": null}` clears it). Shown as a line on the price chart |
-| `PUT` | `/api/products/<id>/group` | `{"group_id": 2}` or `null`: put a product in a group, or take it out |
-| `GET` | `/api/groups` | Product groups in dashboard order |
-| `POST` | `/api/groups` | `{"name"}`: create a group |
-| `PATCH` | `/api/groups/<id>` | `{"name"}`: rename a group |
-| `DELETE` | `/api/groups/<id>` | Delete a group (its products are kept, just ungrouped) |
-| `POST` | `/api/groups/<id>/past` | `{"past": true}` or `false`: move every product in a group to or from Past Products |
-| `PUT` | `/api/groups/order` | `{"ids": [2, 1]}`: save the group order |
-| `POST` | `/api/products/<id>/pin` | `{"pinned": true}` or `false`: pinned products are listed first |
-| `DELETE` | `/api/products/<id>` | Stop tracking a product and delete its history |
-| `GET` | `/api/products/<id>/history` | The product plus every recorded price check |
-| `POST` | `/api/products/<id>/refresh` | Scrape the product now |
+See [docs/API.md](docs/API.md) for every endpoint and its request body.
 
 ## Adding a store
 
