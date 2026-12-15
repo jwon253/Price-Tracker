@@ -266,6 +266,31 @@
 
   .topbar-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
+  .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+
+  /* ---------- Grid / list toggle ---------- */
+  .view-toggle {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  .view-toggle button {
+    background: none;
+    border: none;
+    padding: 5px 8px;
+    color: var(--ink-faint);
+    cursor: pointer;
+    display: flex;
+  }
+
+  .view-toggle button + button { border-left: 1px solid var(--line); }
+  .view-toggle button:hover { color: var(--accent); }
+  .view-toggle button.active { background: var(--accent-soft); color: var(--accent); }
+  .view-toggle svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; }
+
   .import-status {
     margin: -8px 0 18px;
     padding: 9px 12px;
@@ -692,7 +717,53 @@
   .card.add.editing .add-form { display: flex; }
 
   @media (max-width: 480px) {
-    .products { grid-template-columns: 1fr; }
+    /* minmax(0, ...) lets cards shrink below their text width, so long names
+       end in "..." instead of pushing cards off the side of a phone. */
+    .products { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* ---------- List view ----------
+     One compact row per product on the dashboard and Past Products (the
+     product lists are the .drop-zone grids; the Stores page isn't affected).
+     Each row reads: picture, name and store, price, stock, last checked,
+     buttons, with the columns lined up from row to row. */
+  body.list-view .products.drop-zone { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+
+  body.list-view .drop-zone .card { padding: 8px 12px; border-radius: 10px; gap: 14px; }
+
+  body.list-view .drop-zone .thumb,
+  body.list-view .drop-zone .thumb img { width: 40px; height: 40px; max-height: 40px; }
+
+  body.list-view .drop-zone .card-info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 130px;
+    grid-template-areas:
+      "name  price"
+      "store note";
+    column-gap: 16px;
+    row-gap: 1px;
+    align-items: baseline;
+  }
+
+  body.list-view .drop-zone .card-info .name { grid-area: name; }
+  body.list-view .drop-zone .card-info .store-link { grid-area: store; justify-self: start; }
+  body.list-view .drop-zone .card-info .price { grid-area: price; margin: 0; font-size: 15px; text-align: right; }
+  body.list-view .drop-zone .card-info .price-note { grid-area: note; text-align: right; }
+
+  body.list-view .drop-zone .status { flex-direction: row; align-items: center; gap: 14px; }
+  body.list-view .drop-zone .status .stock-pill { min-width: 92px; text-align: center; }
+  body.list-view .drop-zone .status .checked { min-width: 112px; text-align: right; }
+
+  body.list-view .drop-zone .card.add { padding: 8px 12px; }
+  body.list-view .drop-zone .card.add .plus { width: 40px; height: 40px; }
+
+  /* Phones: the stock, date and buttons drop to a second line in each row. */
+  @media (max-width: 640px) {
+    body.list-view .drop-zone .card { flex-wrap: wrap; row-gap: 6px; }
+    body.list-view .drop-zone .card-info { grid-template-columns: minmax(0, 1fr) auto; }
+    body.list-view .drop-zone .status { width: 100%; justify-content: space-between; gap: 8px; }
+    body.list-view .drop-zone .status .stock-pill { min-width: 0; }
+    body.list-view .drop-zone .status .checked { min-width: 0; margin-right: auto; }
   }
 
   /* ---------- Product detail ---------- */
@@ -970,14 +1041,24 @@
           <h1>Dashboard</h1>
           <div class="sub" id="topbar-sub">Loading&hellip;</div>
         </div>
-        <div class="topbar-actions">
-          <button type="button" class="btn-secondary btn-small" id="import-btn" title="Add price history from an exported CSV file">
-            Import CSV
-          </button>
-          <input type="file" id="import-file" accept=".csv,text/csv" hidden>
-          <a class="btn-secondary btn-small" href="/api/export.csv" download title="Download every recorded price as a CSV file">
-            Export CSV
-          </a>
+        <div class="topbar-right">
+          <div class="view-toggle" role="group" aria-label="Layout">
+            <button type="button" data-layout="grid" title="Grid view" aria-pressed="true">
+              <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>
+            </button>
+            <button type="button" data-layout="list" title="List view" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><path d="M9 6 L20 6"/><path d="M9 12 L20 12"/><path d="M9 18 L20 18"/><path d="M4.5 6 L5 6"/><path d="M4.5 12 L5 12"/><path d="M4.5 18 L5 18"/></svg>
+            </button>
+          </div>
+          <div class="topbar-actions">
+            <button type="button" class="btn-secondary btn-small" id="import-btn" title="Add price history from an exported CSV file">
+              Import CSV
+            </button>
+            <input type="file" id="import-file" accept=".csv,text/csv" hidden>
+            <a class="btn-secondary btn-small" href="/api/export.csv" download title="Download every recorded price as a CSV file">
+              Export CSV
+            </a>
+          </div>
         </div>
       </div>
 
@@ -1086,8 +1167,18 @@
           <h1>Past Products</h1>
           <div class="sub" id="past-sub"></div>
         </div>
-        <div class="topbar-actions">
-          <button type="button" class="btn-secondary btn-small" id="past-new-group-btn">+ New group</button>
+        <div class="topbar-right">
+          <div class="view-toggle" role="group" aria-label="Layout">
+            <button type="button" data-layout="grid" title="Grid view" aria-pressed="true">
+              <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>
+            </button>
+            <button type="button" data-layout="list" title="List view" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><path d="M9 6 L20 6"/><path d="M9 12 L20 12"/><path d="M9 18 L20 18"/><path d="M4.5 6 L5 6"/><path d="M4.5 12 L5 12"/><path d="M4.5 18 L5 18"/></svg>
+            </button>
+          </div>
+          <div class="topbar-actions">
+            <button type="button" class="btn-secondary btn-small" id="past-new-group-btn">+ New group</button>
+          </div>
         </div>
       </div>
 
@@ -2397,6 +2488,37 @@
       submitBtn.disabled = false;
       submitBtn.textContent = "Add";
     }
+  });
+
+  // ---------- Grid / list view ----------
+  // Remembered in this browser only; it's a viewing preference, so it works
+  // for logged-out visitors too. If storage is blocked, grid view is used.
+  const LAYOUT_KEY = "price-tracker-layout";
+
+  function applyLayout(layout) {
+    document.body.classList.toggle("list-view", layout === "list");
+    document.querySelectorAll(".view-toggle button").forEach((button) => {
+      const on = button.dataset.layout === layout;
+      button.classList.toggle("active", on);
+      button.setAttribute("aria-pressed", String(on));
+    });
+  }
+
+  let savedLayout = "grid";
+  try {
+    if (localStorage.getItem(LAYOUT_KEY) === "list") savedLayout = "list";
+  } catch {}
+  applyLayout(savedLayout);
+
+  document.querySelectorAll(".view-toggle").forEach((toggle) => {
+    toggle.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-layout]");
+      if (!button) return;
+      applyLayout(button.dataset.layout);
+      try {
+        localStorage.setItem(LAYOUT_KEY, button.dataset.layout);
+      } catch {}
+    });
   });
 
   loadProducts();
