@@ -375,6 +375,20 @@
     gap: 14px;
   }
 
+  .section-note {
+    margin-left: 6px;
+    color: var(--ink-faint);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .dash-past { margin-top: 8px; }
+
+  @media (max-width: 560px) {
+    .section-head h2 .section-note { display: block; margin: 2px 0 0; }
+    .section-head .count, .section-head .btn-small { white-space: nowrap; }
+  }
+
   .empty {
     grid-column: 1 / -1;
     color: var(--ink-faint);
@@ -1167,7 +1181,7 @@
 
       <section>
         <div class="section-head">
-          <h2>Tracked products</h2>
+          <h2>Tracked products <span class="section-note">checked daily</span></h2>
           <div class="section-head-actions">
             <span class="count" id="product-count"></span>
             <button type="button" class="btn-secondary btn-small" id="new-group-btn">+ New group</button>
@@ -1208,6 +1222,18 @@
             </form>
           </article>
         </div>
+      </section>
+
+      <!-- Shown only when the dashboard has no products, so the page isn't blank. -->
+      <section id="dash-past-section" class="dash-past" hidden>
+        <div class="section-head">
+          <h2>Past products <span class="section-note">checked weekly</span></h2>
+          <div class="section-head-actions">
+            <span class="count" id="dash-past-count"></span>
+            <a class="btn-secondary btn-small" href="#/past">View all</a>
+          </div>
+        </div>
+        <div class="products drop-zone" id="dash-past-list"></div>
       </section>
     </div>
 
@@ -1311,6 +1337,9 @@
 
   const topbarSub = document.getElementById("topbar-sub");
   const productCount = document.getElementById("product-count");
+  const dashPastSection = document.getElementById("dash-past-section");
+  const dashPastList = document.getElementById("dash-past-list");
+  const dashPastCount = document.getElementById("dash-past-count");
   const productList = document.getElementById("product-list");
 
   const addCard = document.getElementById("add-card");
@@ -1468,13 +1497,33 @@
     productCount.textContent = `${products.length} item${products.length === 1 ? "" : "s"}`;
     topbarSub.textContent = `${today} · ${products.length} product${products.length === 1 ? "" : "s"} tracked across ${storeCount} store${storeCount === 1 ? "" : "s"}`;
 
+    // With nothing on the dashboard, show the past products underneath
+    // instead of a blank page.
+    const pastProducts = products.length === 0 ? allProducts.filter((p) => p.past) : [];
+    const showPast = pastProducts.length > 0;
+
     let emptyText = "";
     if (products.length === 0) {
-      emptyText = loggedIn ? "No products tracked yet. Add one to get started." : "No products to show yet.";
+      if (showPast) {
+        emptyText = loggedIn
+          ? "Nothing on the dashboard right now. Add a product to check it daily, or see your past products below."
+          : "Nothing on the dashboard right now. See the past products below.";
+      } else {
+        emptyText = loggedIn ? "No products tracked yet. Add one to get started." : "No products to show yet.";
+      }
     }
     renderGrouped({
       sections: groupSections, head: ungroupedHead, count: ungroupedCount, list: productList, past: false,
     }, products, emptyText);
+
+    dashPastSection.hidden = !showPast;
+    dashPastCount.textContent = showPast ? `${pastProducts.length} item${pastProducts.length === 1 ? "" : "s"}` : "";
+    renderCards(dashPastList, pastProducts, true, "");
+    // Reorder and regroup them on the Past Products page, not here.
+    dashPastList.querySelectorAll(".card").forEach((card) => {
+      card.draggable = false;
+      card.removeAttribute("title");
+    });
   }
 
   // Draws one page's products as group sections, then "Other products".
@@ -2235,6 +2284,7 @@
 
   productList.addEventListener("click", handleCardClick);
   pastList.addEventListener("click", handleCardClick);
+  dashPastList.addEventListener("click", handleCardClick);
 
   // ---------- Groups ----------
   // Sends a change and returns the reply, or null after telling you what failed.
@@ -2449,7 +2499,7 @@
     // Over a group's empty space (or its "empty group" note): add the card
     // at the end of that group.
     const zone = event.target.closest(".drop-zone");
-    if (!zone) return;
+    if (!zone || zone.closest(".dash-past")) return;
     const list = zone.matches(".drag-list") ? zone : zone.querySelector(".drag-list");
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
