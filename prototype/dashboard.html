@@ -1233,7 +1233,7 @@
             <a class="btn-secondary btn-small" href="#/past">View all</a>
           </div>
         </div>
-        <div class="products drop-zone" id="dash-past-list"></div>
+        <div id="dash-past-list"></div>
       </section>
     </div>
 
@@ -1518,12 +1518,50 @@
 
     dashPastSection.hidden = !showPast;
     dashPastCount.textContent = showPast ? `${pastProducts.length} item${pastProducts.length === 1 ? "" : "s"}` : "";
-    renderCards(dashPastList, pastProducts, true, "");
-    // Reorder and regroup them on the Past Products page, not here.
-    dashPastList.querySelectorAll(".card").forEach((card) => {
-      card.draggable = false;
-      card.removeAttribute("title");
-    });
+    renderDashboardPast(pastProducts);
+  }
+
+  // The past products under an empty dashboard, in the same groups as the
+  // Past Products page. Groups are managed and cards reordered there, so
+  // these headings have no buttons and the cards can't be dragged.
+  function renderDashboardPast(pastProducts) {
+    dashPastList.innerHTML = "";
+    if (pastProducts.length === 0) return;
+
+    const groupIds = new Set(groups.map((g) => g.id));
+    const sections = groups
+      .map((g) => ({ name: g.name, members: pastProducts.filter((p) => p.group_id === g.id) }))
+      .filter((section) => section.members.length > 0);
+    const ungrouped = pastProducts.filter((p) => !groupIds.has(p.group_id));
+    if (ungrouped.length) {
+      // Only label them "Other products" when there are groups above.
+      sections.push({ name: sections.length ? "Other products" : "", members: ungrouped });
+    }
+
+    for (const { name, members } of sections) {
+      const section = document.createElement("div");
+      section.className = "group";
+      if (name) {
+        const head = document.createElement("div");
+        head.className = "group-head";
+        const title = document.createElement("h3");
+        title.textContent = name;
+        const count = document.createElement("span");
+        count.className = "count";
+        count.textContent = members.length;
+        head.append(title, count);
+        section.appendChild(head);
+      }
+      const list = document.createElement("div");
+      list.className = "products drop-zone";
+      renderCards(list, members, true, "");
+      list.querySelectorAll(".card").forEach((card) => {
+        card.draggable = false;
+        card.removeAttribute("title");
+      });
+      section.appendChild(list);
+      dashPastList.appendChild(section);
+    }
   }
 
   // Draws one page's products as group sections, then "Other products".
