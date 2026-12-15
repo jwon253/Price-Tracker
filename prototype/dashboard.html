@@ -136,31 +136,39 @@
   }
 
   /* ---------- Shell ---------- */
-  .app {
-    display: grid;
-    grid-template-columns: 220px 1fr;
-    min-height: 100vh;
+  .app { min-height: 100vh; }
+
+  /* ---------- Top bar ---------- */
+  /* The --sidebar-* colour tokens are reused for the bar. */
+  .navbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--sidebar-bg);
+    border-bottom: 1px solid var(--sidebar-line);
+    color: var(--sidebar-ink);
   }
 
-  /* ---------- Sidebar ---------- */
-  .sidebar {
-    background: var(--sidebar-bg);
-    border-right: 1px solid var(--sidebar-line);
-    color: var(--sidebar-ink);
-    padding: 20px 14px;
+  /* Lined up with the page content below it. */
+  .navbar-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 10px 32px;
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 18px;
   }
 
   .brand {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 4px 10px 20px;
+    margin-right: 8px;
     font-weight: 700;
     font-size: 15px;
     letter-spacing: 0.01em;
+    white-space: nowrap;
   }
 
   .brand .mark, .login-brand .mark {
@@ -176,22 +184,25 @@
 
   .brand .mark svg, .login-brand .mark svg { width: 13px; height: 13px; }
 
-  .sidebar .brand { color: var(--sidebar-ink-strong); }
+  .navbar .brand { color: var(--sidebar-ink-strong); }
 
-  .sidebar .brand .mark {
+  .navbar .brand .mark {
     background: var(--sidebar-accent);
     color: var(--sidebar-accent-ink);
   }
 
+  .nav-links { display: flex; align-items: center; gap: 4px; }
+
   .nav-item {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 9px 10px;
+    gap: 8px;
+    padding: 7px 12px;
     border-radius: 7px;
     color: var(--sidebar-ink);
     font-weight: 500;
-    cursor: default;
+    white-space: nowrap;
+    cursor: pointer;
   }
 
   .nav-item svg {
@@ -211,12 +222,7 @@
 
   .nav-item:not(.active):hover { background: var(--sidebar-hover); color: var(--sidebar-ink-strong); }
 
-  .sidebar-footer {
-    margin-top: auto;
-    padding: 10px;
-    border-top: 1px solid var(--sidebar-line);
-    padding-top: 14px;
-  }
+  .navbar-account { margin-left: auto; }
 
   .logout-btn {
     background: none;
@@ -232,7 +238,14 @@
   .logout-btn:hover { color: var(--sidebar-danger); }
 
   /* ---------- Main ---------- */
-  .main { padding: 28px 32px 48px; max-width: 1280px; }
+  .main { padding: 28px 32px 48px; max-width: 1280px; margin: 0 auto; }
+
+  /* Phones: the tabs move to their own row under the name and Log in/out. */
+  @media (max-width: 640px) {
+    .navbar-inner { padding: 10px 16px; }
+    .nav-links { order: 3; width: 100%; overflow-x: auto; }
+    .main { padding: 20px 16px 40px; }
+  }
 
   .topbar {
     display: flex;
@@ -919,32 +932,36 @@
 </div>
 
 <div class="app" id="app-view" hidden>
-  <aside class="sidebar">
-    <div class="brand">
-      <span class="mark">
-        <svg viewBox="0 0 24 24"><path d="M3 12 L12 3 L21 12 L21 21 L3 21 Z" /></svg>
-      </span>
-      Price Tracker
-    </div>
+  <header class="navbar">
+    <div class="navbar-inner">
+      <div class="brand">
+        <span class="mark">
+          <svg viewBox="0 0 24 24"><path d="M3 12 L12 3 L21 12 L21 21 L3 21 Z" /></svg>
+        </span>
+        Price Tracker
+      </div>
 
-    <a class="nav-item active" href="#/" data-view="dashboard">
-      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
-      Dashboard
-    </a>
-    <a class="nav-item" href="#/past" data-view="past">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7 L12 12 L16 14.5"/></svg>
-      Past Products
-    </a>
-    <a class="nav-item" href="#/stores" data-view="stores">
-      <svg viewBox="0 0 24 24"><path d="M3 9 L4 4 L20 4 L21 9"/><path d="M4 9 L20 9 L20 20 L4 20 Z"/><path d="M9 20 L9 14 L15 14 L15 20"/></svg>
-      Stores
-    </a>
+      <nav class="nav-links" aria-label="Pages">
+        <a class="nav-item active" href="#/" data-view="dashboard">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
+          Dashboard
+        </a>
+        <a class="nav-item" href="#/past" data-view="past">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7 L12 12 L16 14.5"/></svg>
+          Past Products
+        </a>
+        <a class="nav-item" href="#/stores" data-view="stores">
+          <svg viewBox="0 0 24 24"><path d="M3 9 L4 4 L20 4 L21 9"/><path d="M4 9 L20 9 L20 20 L4 20 Z"/><path d="M9 20 L9 14 L15 14 L15 20"/></svg>
+          Stores
+        </a>
+      </nav>
 
-    <div class="sidebar-footer">
-      <button type="button" class="logout-btn" id="logout-btn">Log out</button>
-      <button type="button" class="logout-btn" id="login-btn">Log in</button>
+      <div class="navbar-account">
+        <button type="button" class="logout-btn" id="logout-btn">Log out</button>
+        <button type="button" class="logout-btn" id="login-btn">Log in</button>
+      </div>
     </div>
-  </aside>
+  </header>
 
   <main class="main">
     <div id="dashboard-view">
@@ -1843,7 +1860,7 @@
     storesView.hidden = r.view !== "stores";
     pastView.hidden = r.view !== "past";
 
-    // The product detail page belongs under Dashboard in the sidebar.
+    // The product detail page belongs under Dashboard in the top bar.
     const activeNav = r.view === "detail" ? "dashboard" : r.view;
     navItems.forEach((item) => item.classList.toggle("active", item.dataset.view === activeNav));
 
