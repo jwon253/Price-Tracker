@@ -744,7 +744,12 @@
     }
 
     body:not(.list-view) .drop-zone .card[data-id] .thumb,
-    body:not(.list-view) .drop-zone .card[data-id] .thumb img { width: 100%; height: 72px; max-height: 72px; }
+    body:not(.list-view) .drop-zone .card[data-id] .thumb img { width: 100%; height: 64px; max-height: 64px; }
+
+    /* Most product photos are square, so in this wide box a grey background
+       shows as bars beside them. Photos sit on the card's own white instead;
+       the grey box stays only as the "no picture" placeholder. */
+    body:not(.list-view) .drop-zone .card[data-id] .thumb.has-img { background: transparent; }
 
     body:not(.list-view) .drop-zone .card[data-id] .card-info { gap: 2px; }
 
@@ -1565,8 +1570,12 @@
         img.alt = fullName;
         img.loading = "lazy";
         img.draggable = false; // drag the whole card, not the image
-        img.onerror = () => { thumb.innerHTML = THUMB_PLACEHOLDER; };
+        img.onerror = () => {
+          thumb.innerHTML = THUMB_PLACEHOLDER;
+          thumb.classList.remove("has-img");
+        };
         thumb.innerHTML = "";
+        thumb.classList.add("has-img"); // lets phone cards drop the grey box behind photos
         thumb.appendChild(img);
       }
       setStoreLink(card.querySelector(".store-link"), product.store || "Unknown store", product.url);
