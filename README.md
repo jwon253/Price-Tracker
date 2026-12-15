@@ -6,6 +6,16 @@ A self-hosted price tracker for one user. Add a product URL and it records the p
 
 Built with Flask, SQLite and a plain HTML/JS frontend.
 
+## Features
+
+- **Dashboard:** products checked daily, shown as a grid (up to 4 columns) or a list. Phones get compact one-column layouts
+- **Past Products:** products you've bought, checked weekly. When the dashboard is empty, they're shown there instead
+- **Organising:** pin products to the top, drag to reorder, and sort products into named groups
+- **Price chart:** each product's price history, with a line for when you bought it and what you paid
+- **Sale indicator:** discounted prices show the regular price and the percentage off
+- **Public view:** logged-out visitors get a read-only dashboard. Hide individual products from them, and use **Visitor view** to check what they see
+- **CSV export and import** of the full price history
+
 ## Project layout
 
 ```
