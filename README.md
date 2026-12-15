@@ -103,6 +103,7 @@ Reading endpoints (`/api/session`, `GET /api/products`, `GET /api/products/<id>/
 | `POST` | `/api/groups` | `{"name"}`: create a group |
 | `PATCH` | `/api/groups/<id>` | `{"name"}`: rename a group |
 | `DELETE` | `/api/groups/<id>` | Delete a group (its products are kept, just ungrouped) |
+| `POST` | `/api/groups/<id>/past` | `{"past": true}` or `false`: move every product in a group to or from Past Products |
 | `PUT` | `/api/groups/order` | `{"ids": [2, 1]}`: save the group order |
 | `POST` | `/api/products/<id>/pin` | `{"pinned": true}` or `false`: pinned products are listed first |
 | `DELETE` | `/api/products/<id>` | Stop tracking a product and delete its history |

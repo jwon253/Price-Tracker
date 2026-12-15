@@ -215,6 +215,28 @@ def delete_group(group_id):
     return jsonify({"ok": True})
 
 
+@app.route("/api/groups/<int:group_id>/past", methods=["POST"])
+@login_required
+def move_group_to_past(group_id):
+    """Move every product in a group to Past Products ({"past": true}) or
+    back to the dashboard ({"past": false}). They stay in the group."""
+    past = (request.get_json(silent=True) or {}).get("past")
+    if not isinstance(past, bool):
+        return jsonify({"error": "past must be true or false"}), 400
+
+    db = get_db()
+    if db.execute("SELECT id FROM product_groups WHERE id = ?", (group_id,)).fetchone() is None:
+        return jsonify({"error": "Group not found"}), 404
+
+    # Unpinned like a single move, and only products that actually change.
+    cursor = db.execute(
+        "UPDATE products SET past = ?, pinned = 0 WHERE group_id = ? AND past != ?",
+        (int(past), group_id, int(past)),
+    )
+    db.commit()
+    return jsonify({"id": group_id, "past": past, "moved": cursor.rowcount})
+
+
 @app.route("/api/products/<int:product_id>/group", methods=["PUT"])
 @login_required
 def set_product_group(product_id):

@@ -1071,7 +1071,14 @@
         </div>
       </div>
 
-      <div class="products" id="past-list"></div>
+      <div id="past-group-sections"></div>
+
+      <div class="group-head" id="past-ungrouped-head" hidden>
+        <h3>Other products</h3>
+        <span class="count" id="past-ungrouped-count"></span>
+      </div>
+
+      <div class="products drop-zone drag-list" id="past-list" data-group=""></div>
     </section>
   </main>
 </div>
@@ -1130,7 +1137,11 @@
   const ungroupedCount = document.getElementById("ungrouped-count");
   const newGroupBtn = document.getElementById("new-group-btn");
   const groupMenu = document.getElementById("group-menu");
+  const pastGroupSections = document.getElementById("past-group-sections");
+  const pastUngroupedHead = document.getElementById("past-ungrouped-head");
+  const pastUngroupedCount = document.getElementById("past-ungrouped-count");
   let groups = [];
+  let allProducts = []; // dashboard and past, to tell which groups are in use
 
   const pastView = document.getElementById("past-view");
   const pastSub = document.getElementById("past-sub");
@@ -1245,12 +1256,35 @@
     productCount.textContent = `${products.length} item${products.length === 1 ? "" : "s"}`;
     topbarSub.textContent = `${today} · ${products.length} product${products.length === 1 ? "" : "s"} tracked across ${storeCount} store${storeCount === 1 ? "" : "s"}`;
 
-    // Each group is its own section. Logged-out visitors don't see groups
-    // with nothing visible in them.
-    groupSections.innerHTML = "";
-    const shownGroups = groups.filter((g) => loggedIn || products.some((p) => p.group_id === g.id));
+    let emptyText = "";
+    if (products.length === 0) {
+      emptyText = loggedIn ? "No products tracked yet. Add one to get started." : "No products to show yet.";
+    }
+    renderGrouped({
+      sections: groupSections, head: ungroupedHead, count: ungroupedCount, list: productList, past: false,
+    }, products, emptyText);
+  }
+
+  // Draws one page's products as group sections, then "Other products".
+  // The dashboard and Past Products share the same groups.
+  function renderGrouped(view, products, emptyText) {
+    const { sections, head, count, list, past } = view;
+    sections.innerHTML = "";
+
+    // A group shows on a page when it has products there. An empty group
+    // also shows on the dashboard when logged in, so products can be moved
+    // into it. Logged-out visitors only see groups with visible products.
+    const shownGroups = groups.filter((g) => {
+      if (products.some((p) => p.group_id === g.id)) return true;
+      return !past && loggedIn && !allProducts.some((p) => p.group_id === g.id);
+    });
+    sections.dataset.shown = shownGroups.map((g) => g.id).join(",");
+
     shownGroups.forEach((group, index) => {
       const members = products.filter((p) => p.group_id === group.id);
+      const moveAll = members.length
+        ? `<button type="button" data-action="move" title="${past ? "Move the whole group back to the dashboard" : "Move the whole group to Past Products"}">${past ? MOVE_BACK_ICON : MOVE_TO_PAST_ICON}</button>`
+        : "";
       const section = document.createElement("div");
       section.className = "group";
       section.dataset.groupId = group.id;
@@ -1259,6 +1293,7 @@
           <h3></h3>
           <span class="count"></span>
           <div class="group-actions">
+            ${moveAll}
             <button type="button" data-action="rename" title="Rename group">${PENCIL_ICON}</button>
             <button type="button" data-action="up" title="Move group up"${index === 0 ? " disabled" : ""}>${UP_ICON}</button>
             <button type="button" data-action="down" title="Move group down"${index === shownGroups.length - 1 ? " disabled" : ""}>${DOWN_ICON}</button>
@@ -1269,22 +1304,17 @@
       `;
       section.querySelector("h3").textContent = group.name;
       section.querySelector(".count").textContent = members.length;
-      const list = section.querySelector(".drag-list");
-      list.dataset.group = group.id;
-      renderCards(list, members, false, "Empty group — drag products here, or use the folder button on a product.", "group-empty");
-      groupSections.appendChild(section);
+      const groupList = section.querySelector(".drag-list");
+      groupList.dataset.group = group.id;
+      renderCards(groupList, members, past, "Empty group. Drag products here, or use the folder button on a product.", "group-empty");
+      sections.appendChild(section);
     });
 
     const groupIds = new Set(groups.map((g) => g.id));
     const ungrouped = products.filter((p) => !groupIds.has(p.group_id));
-    ungroupedHead.hidden = shownGroups.length === 0;
-    ungroupedCount.textContent = ungrouped.length;
-
-    let emptyText = "";
-    if (products.length === 0) {
-      emptyText = loggedIn ? "No products tracked yet — add one to get started." : "No products to show yet.";
-    }
-    renderCards(productList, ungrouped, false, emptyText);
+    head.hidden = shownGroups.length === 0;
+    count.textContent = ungrouped.length;
+    renderCards(list, ungrouped, past, emptyText);
   }
 
   const FOLDER_ICON = `<svg viewBox="0 0 24 24"><path d="M3 6 L3 19 L21 19 L21 8 L11 8 L9 5 L3 5 Z"/></svg>`;
@@ -1295,15 +1325,21 @@
 
   function renderPastProducts(products) {
     pastSub.textContent = `${products.length} product${products.length === 1 ? "" : "s"} · prices checked weekly`;
-    renderCards(pastList, products, true, loggedIn
-      ? "No past products yet. Use the box button on a dashboard product to move it here — it's then checked weekly instead of daily."
-      : "No past products to show.");
+    let emptyText = "";
+    if (products.length === 0) {
+      emptyText = loggedIn
+        ? "No past products yet. Use the box button on a dashboard product or group to move it here. Past products are checked weekly instead of daily."
+        : "No past products to show.";
+    }
+    renderGrouped({
+      sections: pastGroupSections, head: pastUngroupedHead, count: pastUngroupedCount, list: pastList, past: true,
+    }, products, emptyText);
   }
 
   const MOVE_TO_PAST_ICON = `<svg viewBox="0 0 24 24"><path d="M3 4 L21 4 L21 8 L3 8 Z"/><path d="M5 8 L5 20 L19 20 L19 8"/><path d="M10 12 L14 12"/></svg>`;
   const MOVE_BACK_ICON = `<svg viewBox="0 0 24 24"><path d="M12 19 L12 5"/><path d="M6 11 L12 5 L18 11"/></svg>`;
 
-  // Past products use the same cards, but can't be pinned or dragged.
+  // Past products use the same cards, but can't be pinned.
   function renderCards(list, products, past, emptyText, emptyClass = "empty") {
     list.innerHTML = "";
 
@@ -1323,7 +1359,7 @@
       const pinned = Boolean(product.pinned);
       const hidden = Boolean(product.hidden);
       card.className = "card" + (pinned ? " pinned" : "") + (hidden ? " is-hidden" : "");
-      card.draggable = loggedIn && !past;
+      card.draggable = loggedIn;
       card.dataset.id = product.id;
       card.dataset.pinned = pinned ? "1" : "0";
       if (card.draggable) card.title = "Drag to reorder, or into another group";
@@ -1343,8 +1379,8 @@
                     title="${hidden ? "Hidden from logged-out visitors — click to show" : "Hide from logged-out visitors"}" aria-pressed="${hidden}">
               <svg viewBox="0 0 24 24"><path d="M2 12 C5 6.5 19 6.5 22 12 C19 17.5 5 17.5 2 12 Z"/><circle cx="12" cy="12" r="3"/>${hidden ? '<line x1="4" y1="4" x2="20" y2="20"/>' : ""}</svg>
             </button>
-            ${past ? "" : `<button type="button" class="group-btn" data-id="${product.id}" data-group="${product.group_id ?? ""}"
-                    title="Move to a group" aria-haspopup="menu">${FOLDER_ICON}</button>`}
+            <button type="button" class="group-btn" data-id="${product.id}" data-group="${product.group_id ?? ""}"
+                    title="Move to a group" aria-haspopup="menu">${FOLDER_ICON}</button>
             <button type="button" class="move-btn" data-id="${product.id}" data-past="${past ? 1 : 0}"
                     title="${past ? "Move back to the dashboard (checked daily)" : "Move to Past products (checked weekly)"}">
               ${past ? MOVE_BACK_ICON : MOVE_TO_PAST_ICON}
@@ -1782,6 +1818,7 @@
     document.body.classList.toggle("public", !loggedIn);
     const products = res.ok ? await res.json() : [];
     groups = groupsRes.ok ? await groupsRes.json() : [];
+    allProducts = products;
     closeGroupMenu();
     showApp();
     route(products);
@@ -1985,10 +2022,11 @@
     if (await promptNewGroup()) loadProducts();
   });
 
-  groupSections.addEventListener("click", handleCardClick);
-  groupSections.addEventListener("click", async (event) => {
+  async function handleGroupAction(event) {
     const button = event.target.closest(".group-actions button");
     if (!button) return;
+    const container = event.currentTarget; // read now: it's cleared after the first await
+    const onPastPage = container === pastGroupSections;
     const id = Number(button.closest(".group").dataset.groupId);
     const group = groups.find((g) => g.id === id);
     if (!group) return;
@@ -2002,16 +2040,32 @@
     } else if (action === "delete") {
       if (!confirm(`Delete the group "${group.name}"? Its products are kept and move to Other products.`)) return;
       done = await groupRequest(`/api/groups/${id}`, "DELETE");
+    } else if (action === "move") {
+      const question = onPastPage
+        ? `Move everything in "${group.name}" back to the dashboard? It will be checked daily again.`
+        : `Move everything in "${group.name}" to Past Products? It will be checked weekly instead of daily.`;
+      if (!confirm(question)) return;
+      done = await groupRequest(`/api/groups/${id}/past`, "POST", { past: !onPastPage });
     } else {
-      const ids = groups.map((g) => g.id);
-      const i = ids.indexOf(id);
+      // Swap with the neighbouring group shown on this page, keeping groups
+      // that aren't shown here where they are.
+      const shown = container.dataset.shown.split(",").map(Number);
+      const i = shown.indexOf(id);
       const j = action === "up" ? i - 1 : i + 1;
-      if (j < 0 || j >= ids.length) return;
-      [ids[i], ids[j]] = [ids[j], ids[i]];
+      if (i < 0 || j < 0 || j >= shown.length) return;
+      [shown[i], shown[j]] = [shown[j], shown[i]];
+      const shownSet = new Set(shown);
+      const queue = [...shown];
+      const ids = groups.map((g) => (shownSet.has(g.id) ? queue.shift() : g.id));
       done = await groupRequest("/api/groups/order", "PUT", { ids });
     }
     if (done) loadProducts();
-  });
+  }
+
+  for (const sections of [groupSections, pastGroupSections]) {
+    sections.addEventListener("click", handleCardClick);
+    sections.addEventListener("click", handleGroupAction);
+  }
 
   // The folder button on a card opens this menu of groups.
   let menuButton = null;
@@ -2098,11 +2152,19 @@
     return Array.from(list.querySelectorAll(":scope > .card[data-id]"), (card) => Number(card.dataset.id));
   }
 
+  // Both pages hold draggable cards; a card can't move between pages.
+  const dragViews = {
+    addEventListener(type, handler) {
+      dashboardView.addEventListener(type, handler);
+      pastView.addEventListener(type, handler);
+    },
+  };
+
   function listGroupId(list) {
     return list.dataset.group ? Number(list.dataset.group) : null;
   }
 
-  dashboardView.addEventListener("dragstart", (event) => {
+  dragViews.addEventListener("dragstart", (event) => {
     const card = event.target.closest(".drag-list > .card[data-id]");
     if (!card || !loggedIn) return;
     closeGroupMenu();
@@ -2115,7 +2177,7 @@
     requestAnimationFrame(() => card.classList.add("dragging"));
   });
 
-  dashboardView.addEventListener("dragover", (event) => {
+  dragViews.addEventListener("dragover", (event) => {
     if (!draggedCard) return;
 
     const target = event.target.closest(".drag-list > .card[data-id]");
@@ -2150,11 +2212,11 @@
     }
   });
 
-  dashboardView.addEventListener("drop", (event) => {
+  dragViews.addEventListener("drop", (event) => {
     if (draggedCard) event.preventDefault();
   });
 
-  dashboardView.addEventListener("dragend", async () => {
+  dragViews.addEventListener("dragend", async () => {
     if (!draggedCard) return;
     const card = draggedCard;
     draggedCard = null;
