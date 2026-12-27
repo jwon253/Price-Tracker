@@ -566,6 +566,26 @@
 
   .card-actions { display: flex; align-items: center; gap: 2px; }
 
+  .refresh-btn {
+    background: none;
+    border: none;
+    color: var(--ink-faint);
+    cursor: pointer;
+    padding: 2px;
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .refresh-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+  .refresh-btn:hover { color: var(--accent); }
+  .refresh-btn:disabled { cursor: default; }
+  .refresh-btn.spinning { color: var(--accent); }
+  .refresh-btn.spinning svg { animation: spin 0.9s linear infinite; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
   .pin-btn {
     background: none;
     border: none;
@@ -694,6 +714,7 @@
   body.public #import-status,
   body.public #logout-btn,
   body.public #purchase-edit,
+  body.public #detail-refresh,
   body.public #purchase-form,
   body.public .group-actions,
   body.public #new-group-btn,
@@ -1194,6 +1215,8 @@
             </button>
           </div>
           <div class="topbar-actions">
+            <button type="button" class="btn-secondary btn-small refresh-all-btn" id="refresh-all-btn"
+                    title="Check the price of every product on the dashboard now">Refresh all</button>
             <button type="button" class="btn-secondary btn-small" id="import-btn" title="Add price history from an exported CSV file">
               Import CSV
             </button>
@@ -1274,6 +1297,7 @@
           <span class="store-chip" id="detail-store"></span>
           <span class="stock-pill" id="detail-stock"></span>
           <a class="btn-secondary btn-small" id="detail-link" target="_blank" rel="noopener noreferrer" hidden></a>
+          <button type="button" class="btn-secondary btn-small" id="detail-refresh" title="Check the price now">Refresh price</button>
         </div>
         <div class="detail-price-row">
           <span class="detail-price num" id="detail-price"></span>
@@ -1332,10 +1356,14 @@
             </button>
           </div>
           <div class="topbar-actions">
+            <button type="button" class="btn-secondary btn-small refresh-all-btn" id="past-refresh-all-btn"
+                    title="Check the price of every past product now">Refresh all</button>
             <button type="button" class="btn-secondary btn-small" id="past-new-group-btn">+ New group</button>
           </div>
         </div>
       </div>
+
+      <p class="import-status" id="past-status" hidden></p>
 
       <div id="past-group-sections"></div>
 
@@ -1406,6 +1434,7 @@
   const detailPrice = document.getElementById("detail-price");
   const detailPriceNote = document.getElementById("detail-price-note");
   const detailChecked = document.getElementById("detail-checked");
+  const detailRefresh = document.getElementById("detail-refresh");
   const chartContainer = document.getElementById("chart-container");
   const purchaseEdit = document.getElementById("purchase-edit");
   const purchaseSummary = document.getElementById("purchase-summary");
@@ -1434,6 +1463,9 @@
 
   const pastView = document.getElementById("past-view");
   const pastSub = document.getElementById("past-sub");
+  const pastStatus = document.getElementById("past-status");
+  const refreshAllBtn = document.getElementById("refresh-all-btn");
+  const pastRefreshAllBtn = document.getElementById("past-refresh-all-btn");
   const pastList = document.getElementById("past-list");
 
   const importBtn = document.getElementById("import-btn");
@@ -1686,6 +1718,7 @@
 
   const MOVE_TO_PAST_ICON = `<svg viewBox="0 0 24 24"><path d="M3 4 L21 4 L21 8 L3 8 Z"/><path d="M5 8 L5 20 L19 20 L19 8"/><path d="M10 12 L14 12"/></svg>`;
   const MOVE_BACK_ICON = `<svg viewBox="0 0 24 24"><path d="M12 19 L12 5"/><path d="M6 11 L12 5 L18 11"/></svg>`;
+  const REFRESH_ICON = `<svg viewBox="0 0 24 24"><path d="M20 12 A8 8 0 1 1 17.7 6.3"/><path d="M20 4 L20 9 L15 9"/></svg>`;
 
   // Past products use the same cards, but can't be pinned.
   function renderCards(list, products, past, emptyText, emptyClass = "empty") {
@@ -1723,6 +1756,7 @@
           <span class="stock-pill ${stock.cls}" title="${stock.text}">${stock.text}</span>
           <span class="checked"></span>
           <div class="card-actions">
+            <button type="button" class="refresh-btn" data-id="${product.id}" title="Check the price now">${REFRESH_ICON}</button>
             <button type="button" class="hide-btn${hidden ? " active" : ""}" data-id="${product.id}" data-hidden="${hidden ? 1 : 0}"
                     title="${hidden ? "Hidden from logged-out visitors — click to show" : "Hide from logged-out visitors"}" aria-pressed="${hidden}">
               <svg viewBox="0 0 24 24"><path d="M2 12 C5 6.5 19 6.5 22 12 C19 17.5 5 17.5 2 12 Z"/><circle cx="12" cy="12" r="3"/>${hidden ? '<line x1="4" y1="4" x2="20" y2="20"/>' : ""}</svg>
@@ -2283,6 +2317,24 @@
       return;
     }
 
+    const refreshBtn = event.target.closest(".refresh-btn");
+    if (refreshBtn) {
+      if (refreshRun) return; // "Refresh all" is already going through them
+      refreshBtn.disabled = true;
+      refreshBtn.classList.add("spinning");
+      const result = await refreshProduct(refreshBtn.dataset.id);
+      if (result.ok) {
+        loadProducts();
+      } else {
+        refreshBtn.disabled = false;
+        refreshBtn.classList.remove("spinning");
+        const product = allProducts.find((p) => String(p.id) === refreshBtn.dataset.id);
+        const name = truncateWords(product?.name || "this product", 6);
+        showImportStatus(`Couldn't refresh ${name}.`, [result.error], true, pageStatus());
+      }
+      return;
+    }
+
     const hideBtn = event.target.closest(".hide-btn");
     if (hideBtn) {
       hideBtn.disabled = true;
@@ -2682,8 +2734,8 @@
     showApp();
   });
 
-  function showImportStatus(message, details, isError) {
-    importStatus.textContent = message;
+  function showImportStatus(message, details, isError, el = importStatus) {
+    el.textContent = message;
     if (details && details.length) {
       const list = document.createElement("ul");
       for (const detail of details) {
@@ -2691,11 +2743,92 @@
         item.textContent = detail;
         list.appendChild(item);
       }
-      importStatus.appendChild(list);
+      el.appendChild(list);
     }
-    importStatus.classList.toggle("error", isError);
-    importStatus.hidden = false;
+    el.classList.toggle("error", isError);
+    el.hidden = false;
   }
+
+  // ---------- Refresh (check prices now) ----------
+  // The daily job only runs if the Pi is on that morning, so prices can also
+  // be checked by hand: one product, or every product on the current page.
+  let refreshRun = null; // set while "Refresh all" is running
+
+  function pageStatus() {
+    return currentRoute().view === "past" ? pastStatus : importStatus;
+  }
+
+  async function refreshProduct(id) {
+    try {
+      const res = await fetch(`/api/products/${id}/refresh`, { method: "POST" });
+      if (res.ok) return { ok: true };
+      const data = await res.json().catch(() => ({}));
+      return { ok: false, error: data.error || `Server error (${res.status})` };
+    } catch {
+      return { ok: false, error: "Could not reach the server" };
+    }
+  }
+
+  // Goes through the products one at a time with a short random pause in
+  // between, so the stores don't get a burst of requests. Clicking the
+  // button again stops after the current product.
+  async function refreshAll(past, button, statusEl) {
+    if (refreshRun) {
+      if (refreshRun.button === button) {
+        refreshRun.stop = true;
+        button.textContent = "Stopping…";
+      }
+      return;
+    }
+    const products = allProducts.filter((p) => Boolean(p.past) === past);
+    if (products.length === 0) return;
+
+    const run = { stop: false, button };
+    refreshRun = run;
+    const other = button === refreshAllBtn ? pastRefreshAllBtn : refreshAllBtn;
+    other.disabled = true;
+    statusEl.hidden = true;
+
+    const failed = [];
+    let done = 0;
+    for (const [i, product] of products.entries()) {
+      if (i > 0) await new Promise((resolve) => setTimeout(resolve, 2000 + Math.random() * 3000));
+      if (run.stop) break;
+      button.textContent = `Refreshing ${i + 1}/${products.length} · Stop`;
+      const result = await refreshProduct(product.id);
+      done++;
+      if (result.ok) {
+        await loadProducts(); // show each new price as it comes in
+      } else {
+        failed.push(`${truncateWords(product.name || "Untitled product", 6)}: ${result.error}`);
+      }
+    }
+
+    refreshRun = null;
+    button.textContent = "Refresh all";
+    other.disabled = false;
+    const refreshed = done - failed.length;
+    let message = `Refreshed ${refreshed} of ${products.length} product${products.length === 1 ? "" : "s"}.`;
+    if (run.stop) message += ` Stopped after ${done}.`;
+    showImportStatus(message, failed, failed.length > 0, statusEl);
+  }
+
+  refreshAllBtn.addEventListener("click", () => refreshAll(false, refreshAllBtn, importStatus));
+  pastRefreshAllBtn.addEventListener("click", () => refreshAll(true, pastRefreshAllBtn, pastStatus));
+
+  detailRefresh.addEventListener("click", async () => {
+    if (!detailProduct || refreshRun) return;
+    detailRefresh.disabled = true;
+    detailRefresh.textContent = "Refreshing…";
+    const result = await refreshProduct(detailProduct.id);
+    detailRefresh.disabled = false;
+    detailRefresh.textContent = "Refresh price";
+    if (result.ok) {
+      loadProducts(); // redraws this page with the new price
+    } else {
+      detailChecked.textContent = `Couldn't refresh: ${result.error}`;
+    }
+  });
 
   importBtn.addEventListener("click", () => importFile.click());
 
